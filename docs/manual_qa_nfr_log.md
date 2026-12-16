@@ -3,7 +3,7 @@
 **Assigned owner:** Mohamed Alaaeldin (20220542).  
 **Source of cases:** Phase 2 SRS Section 10 (`AT-01`–`AT-44`) and Section 7.2 / C03 quality targets.  
 **Verified build:** Integrated Phase 3 application (`main.py` composition root, `SQLiteStore`, all 6 controllers, all 5 Flask blueprints).  
-**Automated test run:** `python -m pytest -v` passed **50/50** tests across `tests/test_models.py`, `tests/test_controllers_d.py`, `tests/test_acceptance.py`, and `tests/test_app_integration.py`.
+**Automated test run:** `python -m pytest -v` passed **53/53** tests across `tests/test_models.py`, `tests/test_controllers_d.py`, `tests/test_acceptance.py`, and `tests/test_app_integration.py`.
 
 ## How to repeat the checks
 
@@ -91,7 +91,8 @@ Verified on a closed `SQLiteStore` file database in `DELETE` journal mode (`601`
 - After `store.close()`, only the single `.db` file remained on disk (no open `-wal` or `-shm` lock files).
 - Copying the `.db` file to a separate backup directory and restoring it into a new path yielded byte-for-byte equality.
 - Running `PRAGMA integrity_check` returned `ok`, `PRAGMA foreign_key_check` returned `[]`, and `PRAGMA journal_mode` returned `delete`.
-- `tests/test_app_integration.py::test_build_app_end_to_end_and_persistence` additionally verifies that closing and reopening `build_app()` against the same `.db` file preserves credentials, tasks, goals, appointments, events, reminder `delivered` flags, and budget alert flags (`NFR04.1`).
+- `tests/test_app_integration.py::test_finance_and_closed_database_restore` automates closed-database backup/restore verification against `build_app()` (`iterdump()` SQL equality across all eight tables, `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, fresh-login requirement after reopening with an old cookie, single delivery of overdue reminders vs silent already-delivered reminders, and persisted budget alert flags across restart).
+- `tests/test_app_integration.py::test_build_app_end_to_end_and_persistence` additionally verifies persistence across closing and reopening `build_app()` against the same `.db` file (`NFR04.1`).
 
 Note: OS-level file permission isolation against a second unprivileged Windows account should still be confirmed manually on the deployment account using restricted folder ACLs (`icacls`), keeping backup folders outside the repository.
 
