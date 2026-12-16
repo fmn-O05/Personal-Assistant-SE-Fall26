@@ -51,14 +51,14 @@ def _render_schedule(
     appt_ctrl = controllers["appointment"]
     event_ctrl = controllers["event"]
 
-    appointments = appt_ctrl.list_appointments(active)
-    events = event_ctrl.list_events(active)
-
     for ev in event_ctrl.check_due_reminders(active):
         flash(
             f"Reminder: '{ev.title}' starts at {ev.start_time.strftime('%Y-%m-%d %H:%M')}.",
             "reminder",
         )
+
+    appointments = appt_ctrl.list_appointments(active)
+    events = event_ctrl.list_events(active)
 
     return (
         render_template(
@@ -129,12 +129,12 @@ def add_appointment():
         "end_time": request.form.get("end_time", ""),
     }
     errors: dict[str, str] = {}
-    if not form_data["title"].strip():
-        errors["title"] = "Title cannot be blank."
     start_dt = _parse_datetime(form_data["start_time"], "start_time", "Start time", errors)
     end_dt = _parse_datetime(form_data["end_time"], "end_time", "End time", errors)
 
     if errors or start_dt is None or end_dt is None:
+        if not form_data["title"].strip():
+            errors["title"] = "Title cannot be blank."
         return _render_schedule(appt_errors=errors, appt_form=form_data, status_code=422)
 
     confirm_conflict = request.form.get("action") == "confirm"
@@ -167,12 +167,12 @@ def edit_appointment(item_id: str):
         "end_time": request.form.get("end_time", ""),
     }
     errors: dict[str, str] = {}
-    if not form_data["title"].strip():
-        errors["title"] = "Title cannot be blank."
     start_dt = _parse_datetime(form_data["start_time"], "start_time", "Start time", errors)
     end_dt = _parse_datetime(form_data["end_time"], "end_time", "End time", errors)
 
     if errors or start_dt is None or end_dt is None:
+        if not form_data["title"].strip():
+            errors["title"] = "Title cannot be blank."
         return _render_schedule(
             appt_errors=errors, appt_form=form_data, appt_edit_id=item_id, status_code=422
         )
@@ -223,16 +223,16 @@ def add_event():
         "reminder_option": request.form.get("reminder_option", ReminderOption.NONE.value),
     }
     errors: dict[str, str] = {}
-    if not form_data["title"].strip():
-        errors["title"] = "Title cannot be blank."
     start_dt = _parse_datetime(form_data["start_time"], "start_time", "Start time", errors)
     end_dt = _parse_optional_datetime(form_data["end_time"], "end_time", "End time", errors)
 
     if errors or start_dt is None:
+        if not form_data["title"].strip():
+            errors["title"] = "Title cannot be blank."
         return _render_schedule(event_errors=errors, event_form=form_data, status_code=422)
 
     try:
-        event, due_event = get_controllers()["event"].add_event(
+        _, due_event = get_controllers()["event"].add_event(
             get_current_session(),
             title=form_data["title"],
             start_time=start_dt,
@@ -260,18 +260,18 @@ def edit_event(item_id: str):
         "reminder_option": request.form.get("reminder_option", ReminderOption.NONE.value),
     }
     errors: dict[str, str] = {}
-    if not form_data["title"].strip():
-        errors["title"] = "Title cannot be blank."
     start_dt = _parse_datetime(form_data["start_time"], "start_time", "Start time", errors)
     end_dt = _parse_optional_datetime(form_data["end_time"], "end_time", "End time", errors)
 
     if errors or start_dt is None:
+        if not form_data["title"].strip():
+            errors["title"] = "Title cannot be blank."
         return _render_schedule(
             event_errors=errors, event_form=form_data, event_edit_id=item_id, status_code=422
         )
 
     try:
-        event, due_event = get_controllers()["event"].edit_event(
+        _, due_event = get_controllers()["event"].edit_event(
             get_current_session(),
             item_id=item_id,
             title=form_data["title"],

@@ -7,7 +7,6 @@ from flask import Blueprint, flash, render_template, request
 
 from models.exceptions import ValidationError
 from views.web_app import (
-    get_clock,
     get_controllers,
     get_current_session,
     get_current_summary,
@@ -80,9 +79,11 @@ def index():
 @dashboard_bp.post("/summaries/activity")
 @login_required
 def filter_activity():
+    active = get_current_session()
     summary = get_current_summary()
+    dash_ctrl = get_controllers()["dashboard"]
     if request.form.get("action") == "clear":
-        summary.clear_activity(get_clock().today())
+        dash_ctrl.clear_activity_filter(active, summary)
         return _render_dashboard()
 
     errors: dict[str, str] = {}
@@ -96,7 +97,7 @@ def filter_activity():
         return _render_dashboard(activity_errors=errors, status_code=422)
 
     try:
-        summary.set_activity_filter(start_dt, end_dt)
+        dash_ctrl.update_activity_filter(active, summary, start_dt, end_dt)
     except ValidationError as exc:
         return _render_dashboard(activity_errors=exc.field_errors, status_code=422)
 
@@ -106,9 +107,11 @@ def filter_activity():
 @dashboard_bp.post("/summaries/financial")
 @login_required
 def filter_financial():
+    active = get_current_session()
     summary = get_current_summary()
+    dash_ctrl = get_controllers()["dashboard"]
     if request.form.get("action") == "clear":
-        summary.clear_financial(get_clock().today())
+        dash_ctrl.clear_financial_filter(active, summary)
         return _render_dashboard()
 
     all_dates = request.form.get("financial_all_dates") in {"1", "true", "on", "yes"}
@@ -128,7 +131,9 @@ def filter_financial():
             return _render_dashboard(financial_errors=errors, status_code=422)
 
     try:
-        summary.set_financial_filter(
+        dash_ctrl.update_financial_filter(
+            active,
+            summary,
             start_date=start_dt,
             end_date=end_dt,
             all_dates=all_dates,
@@ -143,14 +148,16 @@ def filter_financial():
 @dashboard_bp.post("/summaries/goals")
 @login_required
 def filter_goals():
+    active = get_current_session()
     summary = get_current_summary()
+    dash_ctrl = get_controllers()["dashboard"]
     if request.form.get("action") == "clear":
-        summary.clear_goal()
+        dash_ctrl.clear_goal_filter(active, summary)
         return _render_dashboard()
 
     goal_filter = request.form.get("goal_filter", "")
     try:
-        summary.set_goal_filter(goal_filter)
+        dash_ctrl.update_goal_filter(active, summary, goal_filter)
     except ValidationError as exc:
         return _render_dashboard(goal_errors=exc.field_errors, status_code=422)
 

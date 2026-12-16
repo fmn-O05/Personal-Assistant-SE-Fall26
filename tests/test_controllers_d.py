@@ -49,7 +49,7 @@ from models import (
     normalize_email,
 )
 from security import FastTestHasher
-from views.web_app import create_app, end_user_session, start_user_session
+from views.web_app import create_app, end_user_session
 
 
 class InMemoryStore(
@@ -220,6 +220,15 @@ def test_auth_controller_register_signin_profile_currency_password():
         auth.register("Ali 2", "ali@uni.edu", "weak")
     assert {"email", "password"} <= set(exc_info.value.field_errors.keys())
 
+    # Blank name or invalid role still preserves duplicate email check
+    with pytest.raises(ValidationError) as exc_info:
+        auth.register("   ", "ALI@UNI.EDU", "weak")
+    assert {"full_name", "email", "password"} <= set(exc_info.value.field_errors.keys())
+
+    with pytest.raises(ValidationError) as exc_info:
+        auth.register("Ali 2", "ali@uni.edu", "weak", role="Admin")
+    assert {"role", "email", "password"} <= set(exc_info.value.field_errors.keys())
+
     # AT-02 wrong password raises generic AuthenticationError
     with pytest.raises(AuthenticationError):
         auth.sign_in("ali@uni.edu", "Wrong@1")
@@ -380,6 +389,24 @@ def test_event_controller_lifecycle_and_due_reminders():
     event_ctrl.delete_event(sess_a2, future_ev.item_id)
     assert store.reminders.get(future_ev.item_id) is None
 
+    # Simultaneous blank title + invalid reminder_option reported together (and edit stays atomic)
+    with pytest.raises(ValidationError) as exc_info:
+        event_ctrl.add_event(
+            sess_a2, "   ", datetime(2026, 12, 16, 20, 0), reminder_option="5 minutes"
+        )
+    assert {"title", "option"} <= set(exc_info.value.field_errors.keys())
+
+    with pytest.raises(ValidationError) as exc_info:
+        event_ctrl.edit_event(
+            sess_a2,
+            ev.item_id,
+            "   ",
+            datetime(2026, 12, 16, 20, 0),
+            reminder_option="5 minutes",
+        )
+    assert {"title", "option"} <= set(exc_info.value.field_errors.keys())
+    assert event_ctrl.get_event(sess_a2, ev.item_id).title == "Tech Talk v2"
+
 
 def test_dashboard_controller_overview_and_three_summaries():
     now = datetime(2026, 12, 16, 11, 0)
@@ -489,9 +516,6 @@ def test_flask_web_app_dashboard_and_schedule_routes():
         sess_other, "Secret", datetime(2026, 12, 16, 16, 0), datetime(2026, 12, 16, 17, 0)
     )
 
-    with app.test_request_context():
-        pass
-
     # Seed browser cookie session for Ali
     with client.session_transaction() as flask_sess:
         flask_sess["session_id"] = sess_ali.session_id
@@ -527,6 +551,25 @@ def test_flask_web_app_dashboard_and_schedule_routes():
     ]
     assert client.get("/api/reminders/due").get_json() == {"reminders": []}
 
+    # GET /schedule delivers due reminder AND renders its status as Delivered (not Scheduled)
+    sched_due = Event("ev-sched-due", sess_ali.user_id, "Due On Load", datetime(2026, 12, 16, 15, 0))
+    sched_due.set_reminder(ReminderOption.ONE_HOUR)
+    store.save_event(sched_due)
+    r_sched = client.get("/schedule")
+    assert r_sched.status_code == 200
+    assert b"Reminder: &#39;Due On Load&#39;" in r_sched.data or b"Due On Load" in r_sched.data
+    assert b"(Delivered)" in r_sched.data
+    assert b"(Scheduled)" not in r_sched.data
+
+    # Blank title + reversed range returns both field errors together (NFR06)
+    r_multi = client.post(
+        "/appointments/add",
+        data={"title": "   ", "start_time": "2026-12-16T12:00", "end_time": "2026-12-16T11:00"},
+    )
+    assert r_multi.status_code == 422
+    assert b"Title cannot be blank." in r_multi.data
+    assert b"End time must be after start time." in r_multi.data
+
     # Appointment conflict flow: 409 warning -> confirm saves
     client.post(
         "/appointments/add",
@@ -558,7 +601,13 @@ def test_flask_web_app_dashboard_and_schedule_routes():
     )
     assert b"Access denied." in r_cross.data
 
-    # Dashboard renders and preserves valid activity filter on reversed submission
+    # Dashboard renders user currency and clears/preserves filters via DashboardController
+    auth.set_currency(sess_ali, Currency.EGP)
+    store.save_expense(Expense("exp-1", sess_ali.user_id, "50.00", date(2026, 12, 16), "Food"))
+    r_dash = client.get("/dashboard")
+    assert r_dash.status_code == 200
+    assert b"50.00 EGP" in r_dash.data
+
     client.post(
         "/summaries/activity",
         data={"activity_start_date": "2026-12-01", "activity_end_date": "2026-12-07"},
@@ -571,6 +620,11 @@ def test_flask_web_app_dashboard_and_schedule_routes():
     saved_summary = app.extensions["assistant"]["session_store"][sess_ali.session_id][1]
     assert saved_summary.activity_start_date == date(2026, 12, 1)
     assert saved_summary.activity_end_date == date(2026, 12, 7)
+
+    r_clear = client.post("/summaries/activity", data={"action": "clear"})
+    assert r_clear.status_code == 200
+    assert saved_summary.activity_start_date == date(2026, 12, 16)
+    assert saved_summary.activity_end_date == date(2026, 12, 22)
 
     # Signing out via end_user_session clears session store
     with app.test_request_context():

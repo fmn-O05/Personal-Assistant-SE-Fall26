@@ -67,8 +67,8 @@ class AuthController(BaseController):
         if confirm_password is not None and isinstance(password, str) and password != confirm_password:
             errors["confirm_password"] = "Passwords do not match."
 
-        if candidate is not None and "email" not in errors:
-            if self._user_repo.get_by_email(candidate.email) is not None:
+        if "email" not in errors and isinstance(email, str) and email.strip():
+            if self._user_repo.get_by_email(normalize_email(email)) is not None:
                 errors["email"] = "An account with this email already exists."
 
         if errors or candidate is None:
