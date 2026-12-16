@@ -135,8 +135,10 @@ def create_app(
     for module_path, attr_name in _BLUEPRINT_TARGETS:
         try:
             module = importlib.import_module(module_path)
-        except ImportError:
-            continue
+        except ModuleNotFoundError as exc:
+            if exc.name == module_path:
+                continue
+            raise
         blueprint = getattr(module, attr_name, None)
         if blueprint is not None:
             app.register_blueprint(blueprint)

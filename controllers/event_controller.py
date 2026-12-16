@@ -7,9 +7,22 @@ from typing import Optional
 from controllers.base_controller import BaseController
 from interfaces import Clock, ScheduleRepository
 from models.enums import ReminderOption
-from models.exceptions import NotFoundError
+from models.exceptions import NotFoundError, ValidationError
 from models.person import Session
 from models.schedule import Event
+
+
+def _validate_reminder_option(option: ReminderOption | str, errors: dict[str, str]) -> None:
+    if isinstance(option, ReminderOption):
+        return
+    if isinstance(option, str):
+        try:
+            ReminderOption(option.strip())
+            return
+        except ValueError:
+            pass
+    allowed = ", ".join(item.value for item in ReminderOption)
+    errors["option"] = f"Reminder option must be one of: {allowed}."
 
 
 class EventController(BaseController):
@@ -41,13 +54,23 @@ class EventController(BaseController):
         reminder_option: ReminderOption | str = ReminderOption.NONE,
     ) -> tuple[Event, Optional[Event]]:
         active_session = self.require_active_session(session)
-        event = Event(
-            item_id=uuid.uuid4().hex,
-            owner_id=active_session.user_id,
-            title=title,
-            start_time=start_time,
-            end_time=end_time,
-        )
+        errors: dict[str, str] = {}
+        event: Optional[Event] = None
+        try:
+            event = Event(
+                item_id=uuid.uuid4().hex,
+                owner_id=active_session.user_id,
+                title=title,
+                start_time=start_time,
+                end_time=end_time,
+            )
+        except ValidationError as exc:
+            errors.update(exc.field_errors)
+
+        _validate_reminder_option(reminder_option, errors)
+        if errors or event is None:
+            raise ValidationError(errors)
+
         event.set_reminder(reminder_option)
         self._schedule_repo.save_event(event)
 
@@ -65,16 +88,23 @@ class EventController(BaseController):
         reminder_option: Optional[ReminderOption | str] = None,
     ) -> tuple[Event, Optional[Event]]:
         event = self.get_event(session, item_id)
-        # Validate edits and reminder option on a candidate first so failures stay atomic.
-        candidate = Event(
-            item_id=event.item_id,
-            owner_id=event.owner_id,
-            title=title,
-            start_time=start_time,
-            end_time=end_time,
-        )
+        # Validate edits and reminder option together so failures stay atomic.
+        errors: dict[str, str] = {}
+        try:
+            Event(
+                item_id=event.item_id,
+                owner_id=event.owner_id,
+                title=title,
+                start_time=start_time,
+                end_time=end_time,
+            )
+        except ValidationError as exc:
+            errors.update(exc.field_errors)
+
         if reminder_option is not None:
-            candidate.set_reminder(reminder_option)
+            _validate_reminder_option(reminder_option, errors)
+        if errors:
+            raise ValidationError(errors)
 
         event.edit_details(title=title, start_time=start_time, end_time=end_time)
         if reminder_option is not None:

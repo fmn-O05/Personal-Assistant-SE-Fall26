@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set currency_code = current_user.currency.value if current_user and current_user.currency else "" %}
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
@@ -95,8 +96,9 @@
           {% for entry in overview["current_budgets"] %}
             <li>
               <strong>{{ entry["budget"].category or "General" }}</strong>:
-              Spent {{ entry["total_spent"] }} / Limit {{ entry["budget"].amount }}
-              (Remaining: {{ entry["remaining"] }})
+              Spent {{ entry["total_spent"] }}{% if currency_code %} {{ currency_code }}{% endif %} /
+              Limit {{ entry["budget"].amount }}{% if currency_code %} {{ currency_code }}{% endif %}
+              (Remaining: {{ entry["remaining"] }}{% if currency_code %} {{ currency_code }}{% endif %})
             </li>
           {% endfor %}
         </ul>
@@ -190,10 +192,10 @@
           <button type="submit" name="action" value="clear" class="quiet">Clear filters</button>
         </div>
       </form>
-      <p><strong>Total:</strong> {{ financial_summary["total"] }}</p>
+      <p><strong>Total:</strong> {{ financial_summary["total"] }}{% if currency_code %} {{ currency_code }}{% endif %}</p>
       <ul>
         {% for exp in financial_summary["expenses"] %}
-          <li>{{ exp.date.isoformat() }} — {{ exp.category }}: {{ exp.amount }}{% if exp.description %} ({{ exp.description }}){% endif %}</li>
+          <li>{{ exp.date.isoformat() }} — {{ exp.category }}: {{ exp.amount }}{% if currency_code %} {{ currency_code }}{% endif %}{% if exp.description %} ({{ exp.description }}){% endif %}</li>
         {% else %}
           <li>No matching expenses.</li>
         {% endfor %}
