@@ -160,8 +160,8 @@ class Appointment(ScheduleItem):
         return time_changed
 
     def overlaps_with(self, other: Appointment) -> bool:
-        """Return True when two appointments of the same owner overlap (touching endpoints do not)."""
-        if self._owner_id != other._owner_id:
+        """Return True when two different appointments of the same owner overlap (touching endpoints do not)."""
+        if self._owner_id != other._owner_id or self._item_id == other._item_id:
             return False
         return self._start_time < other._end_time and other._start_time < self._end_time
 
@@ -318,7 +318,10 @@ class Event(ScheduleItem):
 
         super().__init__(cleaned_id, cleaned_owner, cleaned_title, start_time)
         self._end_time: Optional[datetime] = end_time
-        self._reminder: Optional[Reminder] = reminder
+        if reminder is not None and reminder.option == ReminderOption.NONE:
+            self._reminder: Optional[Reminder] = None
+        else:
+            self._reminder = reminder
 
     @property
     def end_time(self) -> Optional[datetime]:

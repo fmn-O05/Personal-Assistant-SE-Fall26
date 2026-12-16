@@ -10,7 +10,7 @@ from models.enums import BudgetAlertType
 from models.exceptions import ValidationError
 from models.person import is_pure_date, validate_non_blank
 
-_MONEY_RE = re.compile(r"^\d+(\.\d{1,2})?$")
+_MONEY_RE = re.compile(r"^[0-9]+(\.[0-9]{1,2})?$")
 
 
 def normalize_category(category: Optional[str]) -> str:
@@ -209,8 +209,8 @@ class Budget:
         self._category = cleaned_category
 
     def overlaps_with(self, other: Budget) -> bool:
-        """Return True when two budgets of the same owner share a normalized category and inclusive date range."""
-        if self._owner_id != other._owner_id:
+        """Return True when two different budgets of the same owner share a normalized category and inclusive date range."""
+        if self._owner_id != other._owner_id or self._budget_id == other._budget_id:
             return False
         same_category = self.normalized_category() == other.normalized_category()
         dates_overlap = self._start_date <= other._end_date and other._start_date <= self._end_date
