@@ -11,28 +11,6 @@
 
 {% block content %}
 {% set currency = current_user.currency.value if current_user and current_user.currency else '' %}
-<style>
-  .finance { max-width:1060px; margin:24px auto; padding:0 16px; overflow-wrap:anywhere }
-  .finance h1, .finance h3, .finance p { margin:0 0 8px }
-  .finance .row, .finance .actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
-  .finance .row { justify-content:space-between }
-  .finance .cards { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)) }
-  .finance article, .finance form, .finance .records { border:1px solid #d7e1e5; border-radius:10px; background:white }
-  .finance article, .finance form { padding:18px }
-  .finance progress { width:100%; accent-color:#067867 }
-  .finance .limit { accent-color:#a85b03; color:#8b4900 }
-  .finance a { color:#00685a; font-weight:600; text-decoration:underline; text-underline-offset:3px }
-  .finance .delete, .finance .field-error, .finance .over { color:#a22b38; accent-color:#a22b38 }
-  .finance .button, .finance button { background:#076c60; color:white; padding:10px 16px; border:0; border-radius:7px; font:inherit; cursor:pointer; text-decoration:none }
-  .finance .records { overflow-x:auto }
-  .finance table { width:100%; border-collapse:collapse; text-align:left }
-  .finance td, .finance th { padding:12px; border-bottom:1px solid #e6ebed }
-  .finance td:first-child, .finance td:nth-child(4), .finance td .actions { white-space:nowrap; flex-wrap:nowrap }
-  .finance form { max-width:500px; margin:18px auto }
-  .finance input { display:block; width:100%; padding:9px; box-sizing:border-box; margin:4px 0; border:1px solid #aabdc3; border-radius:5px; font:inherit }
-  .finance label, .finance .field-error { display:block; margin:10px 0 }
-  .finance form .actions { margin-top:20px }
-</style>
 <section class="finance">
 {% if form %}
   <a href="{{ url_for('finance.index') }}">← Back to finance</a>
@@ -82,7 +60,7 @@
         <a class="button" href="{{ url_for('finance.index', form='expense') }}">+ Add expense</a>
       </div>
     {% else %}
-      <p>Select a currency in your <a href="/profile">profile</a> first.</p>
+      <p>Select a currency in your <a href="{{ url_for('auth.profile') }}">profile</a> first.</p>
     {% endif %}
   </div>
   <h2>Budgets</h2>
