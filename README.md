@@ -5,6 +5,17 @@ Software Engineering · Fall 2026 · Phase 3 · TA Hassan Mourad
 
 Personal Assistant brings appointments, events, reminders, tasks, goals, budgets, and expenses into one local web application for students and university staff. Each signed-in user manages their own records, while financial amounts are entered manually without external bank connections.
 
+## Quick start
+
+Run from the repository root with Python 3.10 or newer:
+
+```sh
+python -m pip install -r requirements.txt
+python main.py
+```
+
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000), register an account, sign in, and select a currency in **Profile** to enable Finance. Stop the server with `Ctrl+C`.
+
 ## Installation and tests
 
 From the repository root, use Python 3.10 or newer (SQLite is included in standard Python installations).
@@ -26,7 +37,7 @@ python -m pip install -r requirements.txt
 python -m pytest -v
 ```
 
-The 50 automated tests cover domain rules and invariants (`tests/test_models.py`), controller and schedule route behavior (`tests/test_controllers_d.py`), end-to-end acceptance scenarios with `SQLiteStore` (`tests/test_acceptance.py`), and full five-blueprint wiring via `main.py` (`tests/test_app_integration.py`).
+The 53 automated tests cover domain rules and invariants (`tests/test_models.py`), controller and schedule route behavior (`tests/test_controllers_d.py`), end-to-end acceptance scenarios with `SQLiteStore` (`tests/test_acceptance.py`), and four integrated multi-blueprint HTTP and database recovery tests via `main.py` (`tests/test_app_integration.py`).
 
 ## Running the application
 
