@@ -28,52 +28,60 @@
   </form>
 {% endmacro %}
 {% block content %}
-  <nav class="tabs" aria-label="Productivity">
-    <a href="{{ url_for('tasks_goals.index',tab='tasks') }}" {% if task %}aria-current="page"{% endif %}>Tasks</a>
-    <a href="{{ url_for('tasks_goals.index',tab='goals') }}" {% if not task %}aria-current="page"{% endif %}>Goals</a>
-  </nav>
-  <h1>{{ label }} <span class="count">{{ records|length }}</span></h1>
-  <div class="columns">
+  {% if unavailable %}
     <section class="panel">
-      <h2>New {{ kind }}</h2>
-      {{ editor() }}
+      <h1>Tasks &amp; goals</h1>
+      <p role="status">Tasks and goals are temporarily unavailable. Please try again later.</p>
+      <a href="{{ url_for('dashboard.index') }}">Return to dashboard</a>
     </section>
-    <section class="stack" aria-label="{{ label }}">
-      {% for item in records %}
-        {% set id = item.task_id if task else item.goal_id %}
-        {% set issues = errors if selected == id else {} %}
-        <article class="panel">
-          <div class="row">
-            <h2>{{ item.title }}</h2>
-            <span class="pill">{{ item.status.value if task else ('Completed' if item.is_completed() else 'Active') }}</span>
-          </div>
-          {% if task %}
-            <p>Due {{ item.due_date }} · {{ item.priority.value }} priority</p>
-          {% else %}
-            <p>{{ item.progress }}% complete · {{ 'Target ' ~ item.target_date if item.target_date else 'No target date' }}</p>
-            <progress value="{{ item.progress }}" max="100" aria-label="Goal progress"></progress>
-          {% endif %}
-          <form class="inline" method="post" action="{{ url_for('tasks_goals.update_task_status',task_id=id) if task else url_for('tasks_goals.update_goal_progress',goal_id=id) }}" novalidate>
-            {{ token() }}
+  {% else %}
+    <nav class="tabs" aria-label="Productivity">
+      <a href="{{ url_for('tasks_goals.index',tab='tasks') }}" {% if task %}aria-current="page"{% endif %}>Tasks</a>
+      <a href="{{ url_for('tasks_goals.index',tab='goals') }}" {% if not task %}aria-current="page"{% endif %}>Goals</a>
+    </nav>
+    <h1>{{ label }} <span class="count">{{ records|length }}</span></h1>
+    <div class="columns">
+      <section class="panel">
+        <h2>New {{ kind }}</h2>
+        {{ editor() }}
+      </section>
+      <section class="stack" aria-label="{{ label }}">
+        {% for item in records %}
+          {% set id = item.task_id if task else item.goal_id %}
+          {% set issues = errors if selected == id else {} %}
+          <article class="panel">
+            <div class="row">
+              <h2>{{ item.title }}</h2>
+              <span class="pill">{{ item.status.value if task else ('Completed' if item.is_completed() else 'Active') }}</span>
+            </div>
             {% if task %}
-              {{ form_field('status','Status',value=item.status,errors=issues,options=statuses,required=true,prefix=id ~ '-') }}
+              <p>Due {{ item.due_date }} · {{ item.priority.value }} priority</p>
             {% else %}
-              {{ form_field('progress','Progress (%)',request.form.get('progress') if operation == 'progress' and selected == id else item.progress,'number',issues,required=true,prefix=id ~ '-',min=0,max=100) }}
+              <p>{{ item.progress }}% complete · {{ 'Target ' ~ item.target_date if item.target_date else 'No target date' }}</p>
+              <progress value="{{ item.progress }}" max="100" aria-label="Goal progress"></progress>
             {% endif %}
-            <button class="quiet">Update</button>
-          </form>
-          <details {% if operation == 'edit' and selected == id %}open{% endif %}>
-            <summary>Edit {{ kind }}</summary>
-            {{ editor(item,id) }}
-            <form method="post" action="{{ item_url('delete',id) }}" onsubmit="return confirm('Delete this {{ kind }} permanently?')">
+            <form class="inline" method="post" action="{{ url_for('tasks_goals.update_task_status',task_id=id) if task else url_for('tasks_goals.update_goal_progress',goal_id=id) }}" novalidate>
               {{ token() }}
-              <button class="danger">Delete {{ kind }}</button>
+              {% if task %}
+                {{ form_field('status','Status',value=item.status,errors=issues,options=statuses,required=true,prefix=id ~ '-') }}
+              {% else %}
+                {{ form_field('progress','Progress (%)',request.form.get('progress') if operation == 'progress' and selected == id else item.progress,'number',issues,required=true,prefix=id ~ '-',min=0,max=100) }}
+              {% endif %}
+              <button class="quiet">Update</button>
             </form>
-          </details>
-        </article>
-      {% else %}
-        <div class="panel empty"><h2>No {{ label|lower }} yet</h2><p>Add your first {{ kind }} to see it here.</p></div>
-      {% endfor %}
-    </section>
-  </div>
+            <details {% if operation == 'edit' and selected == id %}open{% endif %}>
+              <summary>Edit {{ kind }}</summary>
+              {{ editor(item,id) }}
+              <form method="post" action="{{ item_url('delete',id) }}" onsubmit="return confirm('Delete this {{ kind }} permanently?')">
+                {{ token() }}
+                <button class="danger">Delete {{ kind }}</button>
+              </form>
+            </details>
+          </article>
+        {% else %}
+          <div class="panel empty"><h2>No {{ label|lower }} yet</h2><p>Add your first {{ kind }} to see it here.</p></div>
+        {% endfor %}
+      </section>
+    </div>
+  {% endif %}
 {% endblock %}

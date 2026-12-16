@@ -7,7 +7,7 @@ Personal Assistant brings appointments, reminders, tasks, goals and spending int
 
 ## Current build
 
-This branch contributes the account and productivity pages, layout, form controls, reminder polling, styling and QA log. The complete server needs the shared app factory, entry point, repository implementation, feature controllers and remaining pages from the other branches. The domain tests can run independently.
+This version combines main at a943178 (including PRs 6, 9 and 10) with Mohamed Alaaeldin’s PR 8 and integration updates. The Flask factory, shared sessions, dashboard, schedule, authentication, templates and productivity routes are present. The team’s SQLite store, task/goal controller, finance controller and pages, acceptance suite and main.py have yet to be integrated. The factory accepts injected controllers for testing. A missing task controller displays an unavailable message and HTTP 503.
 
 ## Installation and tests
 
@@ -30,7 +30,7 @@ python -m pip install -r requirements.txt
 python -m pytest -v
 ```
 
-The available suite checks domain rules, hashing, session authorization, schema behavior and layer boundaries. Run the full suite again after integration. Acceptance tests require the working controllers and store.
+The 19 tests cover domain rules, schema behavior, controllers, sessions, dashboard filters and schedule routes. Run the full suite again after integration. Acceptance tests require the working controllers and store.
 
 ## Running the integrated application
 
@@ -48,7 +48,7 @@ The integrated store uses `data/assistant.db`. Stop the app before backups. Keep
 - **Models** hold validation and business rules. ScheduleItem provides the shared interface for appointments and events. User extends Person. Task status and goal progress change separately from descriptive edits.
 - **Controllers** enforce session and owner checks. They depend on the repository, clock and password-hasher interfaces. The production hasher uses salted PBKDF2. Reserve the fast hasher for tests.
 - **Persistence** uses SQLite with foreign keys enabled per connection. Monetary values use decimal arithmetic. The store must preserve reminder delivery and budget alert flags.
-- **Views** use Flask blueprints and Jinja. Register `auth_bp` and `tasks_goals_bp` from the factory after defining the shared helpers to avoid circular imports. The factory supplies `current_user`, controller access and the session store. The dashboard owns the root URL.
+- **Views** use Flask blueprints and Jinja. The factory registers `auth_bp` and `tasks_goals_bp` alongside the dashboard and schedule blueprints. The factory supplies `current_user`, controller access and the session store. The dashboard owns the root URL.
 - **Forms** post a CSRF token on the account and productivity blueprints. Each validation failure is shown beside its field. Missing and unauthorized records receive the same generic 403 response. UI checks complement controller ownership checks.
 
 | Area | Routes and expected behavior |

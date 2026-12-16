@@ -89,3 +89,14 @@ a.btn { background: var(--teal); color: white; }
 .data-table { width: 100%; border-collapse: collapse; text-align: left; }
 .data-table th, .data-table td { border-bottom: 1px solid var(--line); padding: .75rem; overflow-wrap: anywhere; }
 .data-table th, .banner.info { background: #e1f1f4; color: #164660; }
+/* Keep shared dashboard controls readable on narrow screens. */
+.columns > *, .stack > * { min-width: 0; }
+input[type="checkbox"] { width: auto; accent-color: var(--teal); }
+a.quiet { display: inline-block; padding: .45rem .7rem; border-radius: .5rem; }
+.panel ul { padding-inline-start: 1.3rem; }
+.panel li + li { margin-top: .45rem; }
+.inline .field:has(input[type="date"]) { flex-basis: 11rem; }
+@media (max-width: 480px) {
+  .inline .field { flex-basis: 100%; }
+  input[type="datetime-local"] { appearance: none; min-height: 3rem; }
+}

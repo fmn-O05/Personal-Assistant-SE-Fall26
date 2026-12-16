@@ -2,13 +2,13 @@
 from secrets import compare_digest, token_urlsafe
 
 from flask import (
-  Blueprint, abort, current_app, flash, redirect, render_template, request,
+  Blueprint, abort, flash, redirect, render_template, request,
   session, url_for,
 )
 
 from models.enums import Currency, Role
 from models.exceptions import (
-  AuthenticationError, AuthorizationError, NotFoundError, ValidationError,
+  AuthenticationError, ValidationError,
 )
 from views.web_app import (
   end_user_session, get_controllers, get_current_session, login_required,
@@ -26,7 +26,7 @@ def csrf_token():
 
 @auth_bp.app_context_processor
 def layout():
-  return {"csrf_token": csrf_token, "endpoints": current_app.view_functions}
+  return {"csrf_token": csrf_token}
 
 
 @auth_bp.before_app_request
@@ -43,12 +43,6 @@ def private_response(response):
   if request.endpoint != "static":
     response.cache_control.no_store = True
   return response
-
-
-@auth_bp.errorhandler(NotFoundError)
-@auth_bp.errorhandler(AuthorizationError)
-def access_denied(error):
-  return "Access denied.", 403
 
 
 def account_page(mode, errors=None, action=None):
@@ -85,14 +79,12 @@ def sign_in():
     return redirect(url_for("dashboard.index"))
   if request.method == "POST":
     try:
-      result = get_controllers()["auth"].sign_in(
+      active, _ = get_controllers()["auth"].sign_in(
         request.form.get("email", ""), request.form.get("password", ""),
       )
     except (AuthenticationError, ValidationError):
       flash("Invalid email or password.", "error")
       return account_page("login"), 401
-    # The agreed result is (Session, User). PR 6 still returns (User, Session, Summary).
-    active = result[0] if len(result) == 2 else result[1]
     session.pop("_csrf", None)
     start_user_session(active)
     return redirect(url_for("dashboard.index"), 303)

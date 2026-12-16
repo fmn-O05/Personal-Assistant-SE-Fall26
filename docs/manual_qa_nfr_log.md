@@ -1,13 +1,13 @@
 # Phase 3 verification log · 16 December 2026
 
-**Assigned owner** — Mohamed Alaaeldin, 20220542. Source of cases — Phase 2 SRS §10. Quality targets — §7.2 and C03. This is a pre-integration run. All 44 integrated manual results remain open. No human tester sign-off is claimed.
+**Assigned owner** — Mohamed Alaaeldin, 20220542. Source of cases — Phase 2 SRS §10. Quality targets — §7.2 and C03. Partial integration of main a943178 and PR 8 at 175cbfc with the updated views. All 44 integrated manual results remain open. No human tester sign-off is claimed.
 
 ## How to read and repeat the checks
 
 The action and expected result columns form the manual script. Start each case with its prerequisites, using disposable accounts and local time. For each integrated run replace the dash with pass/fail, date, build, actual result and issue reference. Check saved changes again after restart. Use the Phase 2 sample credentials only in isolated tests.
 
-- **View** means a Flask client exercised the updated forms with the PR 6 authentication controller, temporary user storage and a task/goal substitute. **Browser** means real Chromium interactions against the same preview. **Controller** uses PR 6 with in-memory repository substitutes. **Model** covers domain behavior only. A dash means the integrated manual run is pending.
-- Run the team suite from the repository root with `python -m pytest -q`. The baseline suite passed 14/14. Additional local checks covered both login return formats, anonymous access, simultaneous field errors, six directed task transitions, goal reopening, deletion and cross-account denials. The local QA harness is separate from the repository.
+- **View** means a Flask client exercised the updated forms with the merged authentication controller, team Flask factory, in-memory store and a task/goal substitute. **Browser** means real Chromium interactions against the same preview. **Controller** uses the merged controllers with the team’s InMemoryStore. **Model** covers domain behavior only. A dash means the integrated manual run is pending.
+- Run the team suite from the repository root with `python -m pytest -q`. The merged suite passed 19/19. Additional local checks covered login and dashboard redirects, anonymous access, simultaneous field errors, six directed task transitions, goal reopening, deletion and cross-account denials. The local QA harness is separate from the repository.
 - The task list and goal list are tabs on /productivity. Account tests use separate currency and password submissions. Repeat the tests against the merged build using fresh test accounts and a controlled clock for time-sensitive cases.
 
 ## Accounts and ownership
@@ -19,7 +19,7 @@ The action and expected result columns form the manual script. Start each case w
 | AT-03 | Sign out and revisit profile. Separately restart the app. | Both paths require fresh login. | Browser logout, view session removal. Restart pending. | — |
 | AT-04 | View Ali with EGP and unset phone and role. | Name and EGP shown, blank optional fields. | View | — |
 | AT-05 | Change to Ali Hassan, select Student and clear phone. | Changes saved without changing privileges. | View fields. Permissions pending. | — |
-| AT-06 | Set EGP, add an expense, try USD. | Currency error, EGP retained. | View with simulated financial lock. Actual expense pending. | — |
+| AT-06 | Set EGP, add an expense, try USD. | Currency error, EGP retained. | View with a saved in-memory expense. EGP retained. | — |
 | AT-07 | Try wrong then correct current password with NewPass@2. | First rejected, second allows new login. | View | — |
 | AT-08 | Sign in as B and access A's task and goal. | No leaked records, denied writes, original data unchanged. | View list, delete and progress probes | — |
 
@@ -52,7 +52,7 @@ The action and expected result columns form the manual script. Start each case w
 | AT-26 | Rename delivered event then move start to tomorrow. | Rename retains delivery. Start change reschedules. | Controller | — |
 | AT-27 | Delete event before one-hour reminder. | Reminder deleted and never displayed. | Controller removal and schema cascade | — |
 | AT-28 | At 14:15 save one-hour reminder for 15:00. | Immediate single delivery. | Controller delivery and save call | — |
-| AT-29 | Miss 14:00, sign in 14:30 then 14:40. | First login delivers, second does not. | Controller polling once. Login wiring pending. | — |
+| AT-29 | Miss 14:00, sign in 14:30 then 14:40. | First login delivers, second does not. | Flask login delivered once after missed reminder. No repeat on next login. | — |
 | AT-30 | With November Food add general November then padded food from Nov 15 to Dec 15. | General allowed, same normalized overlap rejected. | Model | — |
 | AT-31 | View budgets. | Show limits, dates, categories and thresholds. | Pending | — |
 | AT-32 | Reduce 1000 to 900 with 750 spent and 80% threshold. | Ignore self, cross threshold at 83.3%. | Model calculation only | — |
@@ -69,23 +69,23 @@ The action and expected result columns form the manual script. Start each case w
 | ID | Action | Expected result | Available evidence | Manual |
 |---|---|---|---|---|
 | AT-40 | Sign in with past, current and boundary items. | From now to before day 8, all pending tasks, active goals and current budget balances. | Model boundaries and controller pending task | — |
-| AT-41 | Apply Dec 1–7 2026 then Dec 10–5. | Separate activity lists. End-date error preserves previous range. | PR 6 defect reproduced. In-range task omitted. Filter state model passed. | — |
-| AT-42 | Select all dates and padded lowercase food across months. | Only matching expenses and exact total. | Controller, 12.25 + 7.75 = 20.00, Rent excluded | — |
-| AT-43 | Switch Active, Completed and All for 50% and 100% goals. | First, second, both respectively. | Controller, all three filters | — |
-| AT-44 | Clear all-dates Food while goals show Completed. | Current month, all categories. Goals unchanged. | Model | — |
+| AT-41 | Apply Dec 1–7 2026 then Dec 10–5. | Separate activity lists. End-date error preserves previous range. | Fixed in main. Flask included Dec 1 and 7, excluded Dec 8 and retained the range after 422. | — |
+| AT-42 | Select all dates and padded lowercase food across months. | Only matching expenses and exact total. | Flask, 12.25 + 7.75 = 20.00, Rent excluded | — |
+| AT-43 | Switch Active, Completed and All for 50% and 100% goals. | First, second, both respectively. | Flask, all three filters | — |
+| AT-44 | Clear all-dates Food while goals show Completed. | Current month, all categories. Goals unchanged. | Flask | — |
 
-## NFR01 · synthetic timing run
+## NFR01 · integrated dashboard with in-memory storage
 
-Debian 13 Linux virtual machine, AMD EPYC 9V74, 9.7 GiB visible RAM, Python 3.12, Chromium 158 headless. One synthetic owner. 100 records each of appointments, events, tasks, goals, budgets and expenses plus two linked reminders. Synthetic reference time 1 Dec 2026 at midnight. Five separate local requests per operation. Times in milliseconds from browser navigation through query, HTML render, visible results and two animation frames.
+Debian 13 Linux VM, AMD EPYC 9V74, 9.7 GiB visible RAM, Python 3.12, headless Chromium 158. One account with 100 appointments, tasks, goals, events, budgets and expenses each. Local reference time 1 December 2026 at 09:00. Flask served the merged app factory, controllers and dashboard templates with the team’s InMemoryStore. Records were seeded directly. Each interval starts before clicking submit and ends after page load, visible results and two animation frames. Dashboard timings include PBKDF2 authentication.
 
-| Temporary report | 1 | 2 | 3 | 4 | 5 |
+| Operation (milliseconds) | 1 | 2 | 3 | 4 | 5 |
 |---|---:|---:|---:|---:|---:|
-| Dashboard | 126.4 | 78.1 | 80.4 | 80.9 | 97.1 |
-| Activity | 97.6 | 97.2 | 63.6 | 98.6 | 96.5 |
-| Financial | 63.1 | 98.7 | 97.9 | 81.5 | 98.0 |
-| Active goals | 62.9 | 65.1 | 98.3 | 64.3 | 63.4 |
+| Sign-in to dashboard | 316.4 | 214.4 | 213.4 | 215.7 | 232.9 |
+| Activity, Dec 1–7 | 250.9 | 232.5 | 196.3 | 182.4 | 182.5 |
+| Financial, Food across dates | 178.2 | 179.8 | 198.7 | 182.1 | 165.3 |
+| Goals, All | 198.6 | 215.9 | 196.8 | 215.8 | 164.8 |
 
-These timings cover simplified SQL and plain report pages only. NFR01 remains open. Repeat on the merged application from successful sign-in to visible dashboard and from each filter submission to visible results. Record all 20 values and verify each is below 2000 ms.
+All 20 trials were under two seconds in this configuration. The test checked 100 matching tasks, 100 goals and a filtered Food total of 12.25. Repeat with the final SQLite repository before sign-off.
 
 ## C03 and NFR04.2 · recovery exercise
 
@@ -93,7 +93,7 @@ Closed the seeded SQLite connection in DELETE journal mode. Copied the file into
 
 A second ordinary OS account was unavailable. Verify access denial from a separate account on the deployment machine. With the merged app stopped, repeat against a disposable real application database, launch the restored copy and verify overdue undelivered reminders appear only once. Retain the original database separately. Later changes are outside the snapshot.
 
-## Integrated run worksheet
+## Final SQLite run worksheet
 
 Record the build SHA, date, tester, OS, CPU and RAM. With one user and 100 appointments, 100 tasks, 100 goals, 100 events, 100 budgets and 100 expenses, measure the visible results in seconds. Check correctness before accepting any trial. Each measurement must be under two seconds.
 
@@ -125,10 +125,9 @@ Recruit five first-time student or university staff users. Give each a fresh sig
 
 No participant sessions have been conducted. Score is undetermined.
 
-## Quality review · PR 6 (ae01847) and revised PR 8 files
+## Integration review
 
-- **FR16.1 / AT-41** — With Dec 1–7 selected, a Dec 1 task appears in pending_tasks but the PR 6 activity response lacks a tasks key. Include owner tasks whose due dates fall within both inclusive boundaries. Recheck empty lists, first/last dates and reversed ranges.
-- **Controller contracts** — PR 6 returns User, Session and DashboardSummary at login. The guide expects Session and User. Both formats passed the revised view checks. Align dashboard, appointment and event entry points, summary keys and reminder return values before wiring the other views.
-- **AT-08** — PR 6 currently raises AuthorizationError on missing appointments and events. Follow the guide's NotFoundError convention. UI responses must be identical for absent and foreign records. Updated account and productivity routes return a generic 403 for either. The preview confirmed identical responses for missing and foreign task deletion.
-- **NFR06** — Chromium checked registration, sign-in, task validation, status preservation, goal completion and sign-out. Tasks, goals and profile fit 375 and 1280 pixel widths with unique IDs. A simulated reminder displayed title markup as literal text alongside its time. Real delivery, other pages and reversed range fields still require integration.
-- **Merge gate** — Repeat the tests with the team factory, persistent storage and all controllers. Check names and data shapes against the guide, inspect the changed-file list and exclude test data and secrets. This review was local and did not approve or merge a pull request.
+- PRs 6, 9 and 10 supply the current controllers, shared Flask helpers and schedule/dashboard pages. Login now unpacks Session and User directly. Both access exceptions use the factory’s generic 403 response. Missing and foreign task deletes produced identical responses in the local substitute.
+- The former AT-41 omission is resolved. A Flask test submitted valid and invalid filters against the actual activity template. Activity, financial and goal filters remained independent in the exercised cases.
+- Chromium exercised account creation, sign-in, task editing, goal completion and logout. Dashboard, schedule, tasks, goals and profile fit 375 and 1280 pixel widths without horizontal page overflow or duplicate IDs. A mocked reminder rendered markup literally. Separate Flask checks exercised actual missed and immediately due reminders.
+- Without the task/goal controller, the productivity route returns a descriptive 503 page. Recheck CRUD, authorization and saved state with the assigned implementation. Finance CRUD, final persistence, five first-time participants and the full manual run remain outstanding.

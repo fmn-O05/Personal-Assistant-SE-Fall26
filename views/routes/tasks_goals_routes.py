@@ -4,22 +4,22 @@ from datetime import date
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from models.enums import TaskPriority, TaskStatus
-from models.exceptions import AuthorizationError, NotFoundError, ValidationError
+from models.exceptions import ValidationError
 from views.web_app import get_controllers, get_current_session, login_required
 
 tasks_goals_bp = Blueprint("tasks_goals", __name__)
-
-
-@tasks_goals_bp.errorhandler(NotFoundError)
-@tasks_goals_bp.errorhandler(AuthorizationError)
-def access_denied(error):
-  return "Access denied.", 403
 
 
 @tasks_goals_bp.get("/productivity")
 @login_required
 def index():
   return page("goal" if request.args.get("tab") == "goals" else "task")
+
+
+@tasks_goals_bp.before_request
+def check_availability():
+  if get_current_session() and get_controllers().get("task_goal") is None:
+    return render_template("tasks_goals.html", unavailable=True), 503
 
 
 def page(kind, errors=None, operation=None, record_id=None):
