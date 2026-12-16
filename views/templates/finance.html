@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from "base.html" import form_field %}
+{% block title %}Finance{% endblock %}
+
+{% macro actions(kind, id) %}
+  <div class="actions">
+    <a href="{{ url_for('finance.index', form=kind, id=id) }}">Edit</a>
+    <a class="delete" href="{{ url_for('finance.index', form='delete_' ~ kind, id=id) }}">Delete</a>
+  </div>
+{% endmacro %}
+
+{% block content %}
+{% set currency = current_user.currency.value if current_user and current_user.currency else '' %}
+<style>
+  .finance { max-width:1060px; margin:24px auto; padding:0 16px; overflow-wrap:anywhere }
+  .finance h1, .finance h3, .finance p { margin:0 0 8px }
+  .finance .row, .finance .actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+  .finance .row { justify-content:space-between }
+  .finance .cards { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)) }
+  .finance article, .finance form, .finance .records { border:1px solid #d7e1e5; border-radius:10px; background:white }
+  .finance article, .finance form { padding:18px }
+  .finance progress { width:100%; accent-color:#067867 }
+  .finance .limit { accent-color:#a85b03; color:#8b4900 }
+  .finance a { color:#00685a; font-weight:600; text-decoration:underline; text-underline-offset:3px }
+  .finance .delete, .finance .field-error, .finance .over { color:#a22b38; accent-color:#a22b38 }
+  .finance .button, .finance button { background:#076c60; color:white; padding:10px 16px; border:0; border-radius:7px; font:inherit; cursor:pointer; text-decoration:none }
+  .finance .records { overflow-x:auto }
+  .finance table { width:100%; border-collapse:collapse; text-align:left }
+  .finance td, .finance th { padding:12px; border-bottom:1px solid #e6ebed }
+  .finance td:first-child, .finance td:nth-child(4), .finance td .actions { white-space:nowrap; flex-wrap:nowrap }
+  .finance form { max-width:500px; margin:18px auto }
+  .finance input { display:block; width:100%; padding:9px; box-sizing:border-box; margin:4px 0; border:1px solid #aabdc3; border-radius:5px; font:inherit }
+  .finance label, .finance .field-error { display:block; margin:10px 0 }
+  .finance form .actions { margin-top:20px }
+</style>
+<section class="finance">
+{% if form %}
+  <a href="{{ url_for('finance.index') }}">← Back to finance</a>
+  {% set is_budget = form in ('budget', 'delete_budget') %}
+  {% set deleting = form in ('delete_budget', 'delete_expense') %}
+  {% set kind = 'budget' if is_budget else 'expense' %}
+  {% set action = 'delete' if deleting else ('edit' if record_id else 'add') %}
+  {% set endpoint = 'finance.' ~ action ~ '_' ~ kind %}
+  {% if not record_id %}
+    {% set target = url_for(endpoint) %}
+  {% elif is_budget %}
+    {% set target = url_for(endpoint, budget_id=record_id) %}
+  {% else %}
+    {% set target = url_for(endpoint, expense_id=record_id) %}
+  {% endif %}
+  <form method="post" action="{{ target }}" novalidate>
+    <h2>{{ action|capitalize }} {{ kind }}</h2>
+    <input type="hidden" name="csrf_token" value="{{ session.finance_csrf }}">
+    {% if errors.currency %}<p class="field-error">{{ errors.currency }}</p>{% endif %}
+    {% if deleting %}
+      <p>Remove {{ values.get('category') or 'General' }} · {{ values.get('amount') }} {{ currency }}?</p>
+      {% if is_budget %}<p>Your expenses will be kept.</p>{% else %}<p>{{ values.get('date') }} · {{ values.get('description') }}</p>{% endif %}
+    {% else %}
+      {{ form_field('amount', 'Amount (' ~ currency ~ ')', values.get('amount', ''), errors=errors, required=true) }}
+      {% if is_budget %}
+        {{ form_field('category', 'Category (leave blank for all)', values.get('category', ''), errors=errors) }}
+        {{ form_field('start_date', 'Start date', values.get('start_date', ''), 'date', errors, true) }}
+        {{ form_field('end_date', 'End date', values.get('end_date', ''), 'date', errors, true) }}
+        {{ form_field('threshold_percent', 'Alert threshold (%)', values.get('threshold_percent', ''), 'number', errors, true) }}
+      {% else %}
+        {{ form_field('date', 'Date', values.get('date', ''), 'date', errors, true) }}
+        {{ form_field('category', 'Category', values.get('category', ''), errors=errors, required=true) }}
+        {{ form_field('description', 'Description (optional)', values.get('description', ''), errors=errors) }}
+      {% endif %}
+    {% endif %}
+    <div class="actions">
+      <button type="submit">{{ 'Delete' if deleting else 'Save' }} {{ kind }}</button>
+      <a href="{{ url_for('finance.index') }}">Cancel</a>
+    </div>
+  </form>
+{% else %}
+  <div class="row">
+    <h1>Finance</h1>
+    {% if currency %}
+      <div class="actions">
+        <a href="{{ url_for('finance.index', form='budget') }}">New budget</a>
+        <a class="button" href="{{ url_for('finance.index', form='expense') }}">+ Add expense</a>
+      </div>
+    {% else %}
+      <p>Select a currency in your <a href="/profile">profile</a> first.</p>
+    {% endif %}
+  </div>
+  <h2>Budgets</h2>
+  <div class="cards">
+    {% for row in budgets %}
+      {% set b = row.budget %}
+      {% set state = 'over' if b.over_budget_alert_triggered else ('limit' if b.threshold_alert_triggered else '') %}
+      <article>
+        <div class="row"><h3>{{ b.category or 'General' }}</h3>{{ actions('budget', b.budget_id) }}</div>
+        <p><small>{{ b.start_date }} – {{ b.end_date }}</small></p>
+        <strong>{{ '{:,.2f}'.format(row.total_spent) }} of {{ '{:,.2f}'.format(b.amount) }} {{ currency }}</strong>
+        <progress class="{{ state }}" value="{{ [row.total_spent, b.amount]|min }}" max="{{ b.amount }}" aria-label="{{ b.category or 'General' }} spending"></progress>
+        <p class="{{ state }}">{{ '{:,.2f}'.format(row.remaining|abs) }} {{ currency }} {{ 'over' if row.remaining < 0 else 'left' }}</p>
+        <small>Alert at {{ b.threshold_percent }}% {% if state %} · {{ 'Over budget' if state == 'over' else 'Threshold reached' }}{% endif %}</small>
+      </article>
+    {% else %}
+      <p>No budgets yet.</p>
+    {% endfor %}
+  </div>
+  <h2>Expenses</h2>
+  {% if expenses %}
+    <div class="records">
+      <table>
+        <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for e in expenses %}
+          <tr>
+            <td>{{ e.date }}</td><td>{{ e.category }}</td><td>{{ e.description or '—' }}</td>
+            <td>{{ '{:,.2f}'.format(e.amount) }} {{ currency }}</td><td>{{ actions('expense', e.expense_id) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p>No expenses yet.</p>
+  {% endif %}
+{% endif %}
+</section>
+{% endblock %}
