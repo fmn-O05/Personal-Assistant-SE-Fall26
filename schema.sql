@@ -3,7 +3,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS users (
     user_id TEXT PRIMARY KEY,
     full_name TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     phone TEXT,
     password_hash TEXT NOT NULL,
     password_salt TEXT NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE TABLE IF NOT EXISTS reminders (
     reminder_id TEXT PRIMARY KEY,
     event_id TEXT NOT NULL UNIQUE REFERENCES events(item_id) ON DELETE CASCADE,
-    option TEXT NOT NULL CHECK (option IN ('none', '1 hour', '24 hours')),
+    option TEXT NOT NULL CHECK (option IN ('1 hour', '24 hours')),
     scheduled_time TEXT,
     delivered INTEGER NOT NULL DEFAULT 0 CHECK (delivered IN (0, 1))
 );

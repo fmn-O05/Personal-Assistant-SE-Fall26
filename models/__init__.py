@@ -12,6 +12,7 @@ from models.exceptions import (
     AuthenticationError,
     AuthorizationError,
     ConflictError,
+    NotFoundError,
     ValidationError,
 )
 from models.finance import Budget, BudgetAlert, Expense, normalize_category, parse_money
@@ -43,6 +44,7 @@ __all__ = [
     "Expense",
     "Goal",
     "GoalFilter",
+    "NotFoundError",
     "Person",
     "Reminder",
     "ReminderOption",

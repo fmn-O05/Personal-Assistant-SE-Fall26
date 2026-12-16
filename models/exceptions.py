@@ -24,6 +24,13 @@ class AuthorizationError(Exception):
         super().__init__(message)
 
 
+class NotFoundError(Exception):
+    """Raised when a requested record does not exist."""
+
+    def __init__(self, message: str = "Record not found.") -> None:
+        super().__init__(message)
+
+
 class ConflictError(Exception):
     """Raised when an appointment overlaps existing appointments."""
 

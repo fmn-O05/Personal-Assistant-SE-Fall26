@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import sqlite3
 import sys
 from datetime import date, datetime, timedelta
@@ -26,6 +25,7 @@ from models import (
     Expense,
     Goal,
     GoalFilter,
+    NotFoundError,
     Person,
     Reminder,
     ReminderOption,
@@ -131,10 +131,12 @@ def test_session_and_base_controller_authorization():
     with pytest.raises(AuthorizationError):
         BaseController.require_active_session(None)
 
+    assert str(NotFoundError()) == "Record not found."
+
 
 def test_schedule_abstraction_polymorphism_and_appointment_overlap():
     with pytest.raises(TypeError):
-        ScheduleItem("x", "u1", "Abstract", datetime(2026, 12, 16, 9, 0))  # type: ignore[abstract]
+        ScheduleItem("x", "u1", "Abstract", datetime(2026, 12, 16, 9, 0))
 
     a1 = Appointment(
         "a1",
@@ -171,6 +173,7 @@ def test_schedule_abstraction_polymorphism_and_appointment_overlap():
     assert a1.overlaps_with(a_touching) is False
     assert a1.overlaps_with(a_overlap) is True
     assert a1.overlaps_with(a_other_user) is False
+    assert a1.overlaps_with(a1) is False
 
     # Title-only edit does not trigger time_changed (FR06)
     assert a1.edit_details("Physics Lab", a1.start_time, a1.end_time) is False
@@ -226,7 +229,7 @@ def test_event_and_reminder_lifecycle():
 
     # Invalid reminder type or mismatched event_id rejected in Event.__init__
     with pytest.raises(ValidationError) as exc_info:
-        Event("e2", "u1", "Bad", start, reminder="invalid")  # type: ignore[arg-type]
+        Event("e2", "u1", "Bad", start, reminder="invalid")
     assert "reminder" in exc_info.value.field_errors
 
     wrong_rem = Reminder("rx", "other-event", ReminderOption.ONE_HOUR, start)
@@ -234,10 +237,14 @@ def test_event_and_reminder_lifecycle():
         Event("e2", "u1", "Bad", start, reminder=wrong_rem)
     assert "reminder" in exc_info.value.field_errors
 
+    none_rem = Reminder("r0", "e2", ReminderOption.NONE)
+    ev_norm = Event("e2", "u1", "No Reminder", start, reminder=none_rem)
+    assert ev_norm.reminder is None
+
 
 def test_task_free_transitions_and_edit_preservation():
     with pytest.raises(ValidationError) as exc_info:
-        Task("t1", "u1", "Report", datetime(2026, 12, 20, 10, 0), TaskPriority.HIGH)  # type: ignore[arg-type]
+        Task("t1", "u1", "Report", datetime(2026, 12, 20, 10, 0), TaskPriority.HIGH)
     assert "due_date" in exc_info.value.field_errors
 
     task = Task("t1", "u1", "Submit Report", date(2026, 12, 5), TaskPriority.MEDIUM)
@@ -266,7 +273,7 @@ def test_goal_validation_and_derived_completion():
 
     for bad in [True, False, -1, 101, 50.5, "80"]:
         with pytest.raises(ValidationError) as exc_info:
-            goal.update_progress(bad)  # type: ignore[arg-type]
+            goal.update_progress(bad)
         assert "progress" in exc_info.value.field_errors
 
     assert goal.update_progress(100) is True
@@ -303,13 +310,14 @@ def test_parse_money_and_decimal_roundtrip():
         "10.999",
         "10.000",
         "1E+3",
+        "١٠٠",
         Decimal("NaN"),
         Decimal("Infinity"),
         Decimal("-Infinity"),
         Decimal("10.999"),
     ]:
         with pytest.raises(ValidationError) as exc_info:
-            parse_money(bad)  # type: ignore[arg-type]
+            parse_money(bad)
         assert "amount" in exc_info.value.field_errors
 
 
@@ -323,9 +331,10 @@ def test_budget_overlap_and_exact_alert_transitions():
     assert b_food.overlaps_with(b_general) is False
     assert b_food.overlaps_with(b_food_overlap) is True  # AT-30 inclusive + normalized category
     assert b_food.overlaps_with(b_other_user) is False
+    assert b_food.overlaps_with(b_food) is False
 
     with pytest.raises(ValidationError) as exc_info:
-        b_food.is_current(datetime(2026, 11, 15, 10, 0))  # type: ignore[arg-type]
+        b_food.is_current(datetime(2026, 11, 15, 10, 0))
     assert "today" in exc_info.value.field_errors
 
     expenses = [
@@ -353,12 +362,12 @@ def test_budget_overlap_and_exact_alert_transitions():
 
     # Passing datetime instead of pure date as today raises ValidationError cleanly
     with pytest.raises(ValidationError) as exc_info:
-        Expense("x4", "u1", "20", date(2026, 12, 16), "Food", today=datetime(2026, 12, 16, 9, 0))  # type: ignore[arg-type]
+        Expense("x4", "u1", "20", date(2026, 12, 16), "Food", today=datetime(2026, 12, 16, 9, 0))
     assert "today" in exc_info.value.field_errors
 
     exp_ok = Expense("x4", "u1", "20", date(2026, 12, 16), "Food")
     with pytest.raises(ValidationError) as exc_info:
-        exp_ok.edit_details("25", date(2026, 12, 16), "Food", today=datetime(2026, 12, 16, 9, 0))  # type: ignore[arg-type]
+        exp_ok.edit_details("25", date(2026, 12, 16), "Food", today=datetime(2026, 12, 16, 9, 0))
     assert "today" in exc_info.value.field_errors
 
 
@@ -390,9 +399,9 @@ def test_dashboard_summary_filters_and_reset_isolation():
 
     # Read-only properties protect filter encapsulation
     with pytest.raises(AttributeError):
-        summary.activity_end_date = date(1999, 1, 1)  # type: ignore[misc]
+        summary.activity_end_date = date(1999, 1, 1)
     with pytest.raises(AttributeError):
-        summary.goal_filter = GoalFilter.ALL  # type: ignore[misc]
+        summary.goal_filter = GoalFilter.ALL
 
 
 def test_fake_clock_and_system_clock():
@@ -417,10 +426,25 @@ def test_schema_sql_cascade_and_decimal_storage():
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             ("u1", "Ali", "ali@uni.edu", None, "hash1", "salt1", "Student", "EGP"),
         )
+        # Case-insensitive email uniqueness enforced in users table
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO users (user_id, full_name, email, phone, password_hash, password_salt, role, currency) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ("u2", "Ali 2", "ALI@UNI.EDU", None, "hash2", "salt2", None, None),
+            )
+
         conn.execute(
             "INSERT INTO events (item_id, owner_id, title, start_time, end_time) VALUES (?, ?, ?, ?, ?)",
             ("e1", "u1", "Talk", "2026-12-16T15:00:00", None),
         )
+        # 'none' reminder option is rejected at DB level (canceled reminders delete their row)
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO reminders (reminder_id, event_id, option, scheduled_time, delivered) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("r0", "e1", "none", None, 0),
+            )
         conn.execute(
             "INSERT INTO reminders (reminder_id, event_id, option, scheduled_time, delivered) "
             "VALUES (?, ?, ?, ?, ?)",
@@ -453,18 +477,17 @@ def test_schema_sql_cascade_and_decimal_storage():
 
 
 def test_no_flask_or_sqlite_imports_in_core_architecture():
-    target_files = list((PROJECT_ROOT / "models").glob("*.py")) + [
-        PROJECT_ROOT / "interfaces.py",
-        PROJECT_ROOT / "security.py",
-        PROJECT_ROOT / "clock.py",
-        PROJECT_ROOT / "controllers" / "base_controller.py",
-    ]
-    forbidden = {"flask", "sqlite3"}
+    target_files = (
+        list((PROJECT_ROOT / "models").glob("*.py"))
+        + list((PROJECT_ROOT / "controllers").glob("*.py"))
+        + [
+            PROJECT_ROOT / "interfaces.py",
+            PROJECT_ROOT / "security.py",
+            PROJECT_ROOT / "clock.py",
+        ]
+    )
+    forbidden_prefixes = ("import flask", "from flask", "import sqlite3", "from sqlite3")
     for path in target_files:
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    assert alias.name.split(".")[0] not in forbidden, f"{path} imports {alias.name}"
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                assert node.module.split(".")[0] not in forbidden, f"{path} imports {node.module}"
+        for raw_line in path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            assert not line.startswith(forbidden_prefixes), f"{path} has forbidden import: {line}"

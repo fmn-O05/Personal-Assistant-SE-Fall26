@@ -131,6 +131,8 @@ classDiagram
         +evaluate_alerts(expenses) list~BudgetAlert~
         +overlaps_with(other) bool
         +is_current(today) bool
+        +is_general() bool
+        +matches_expense(expense) bool
         +normalized_category() str
     }
     class Expense {
@@ -181,3 +183,5 @@ classDiagram
 | **Currency Lock (`FR03.3`)** | `UC03 A1` only mentioned budgets; `A07`, `FR03.3`, and `AT-06` lock on any budget or expense. | `FinanceRepository.has_financial_records(owner_id)` checks both `budgets` and `expenses`. |
 | **Reminder Delivery (`A06`, `FR11.1`)** | Figure 14.1 missed direct `Scheduled -> Due` on rescheduling and save-time checks. | `Reminder.reschedule()` recomputes schedule with `delivered=False`; controller checks `is_due(clock.now())` on save, sign-in, and periodic polls. |
 | **Auth & Profile Responsibility (SRP)** | Phase 2 Class Diagram placed `register`, `signIn`, and `setCurrency` directly on `User`. | Moved repository-backed workflows to `AuthController`; `User` enforces entity invariants only. |
+| **Dashboard Summary State (SRP)** | Phase 2 `DashboardSummary` combined filter state with database queries. | `DashboardSummary` holds validated filter state in session memory; `DashboardController` runs queries and aggregations. |
+| **Structured Budget Alerts (SRP)** | Phase 2 `Budget.evaluateAlerts()` returned formatted UI strings. | Returns structured `BudgetAlert` objects so Flask templates control alert formatting and display. |
