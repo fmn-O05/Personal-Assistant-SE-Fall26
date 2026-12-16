@@ -6,9 +6,9 @@
 
 The action and expected result columns form the manual script. Start each case with its prerequisites, using disposable accounts and local time. For each integrated run replace the dash with pass/fail, date, build, actual result and issue reference. Check saved changes again after restart. Use the Phase 2 sample credentials only in isolated tests.
 
-- **View** means the Flask test client exercised the delivered routes and templates with temporary controller substitutes. **Browser** adds Chromium interaction. **Model** means only the available domain or schema behavior was exercised. **Pending** means no relevant execution evidence yet. Read qualifiers for partial coverage.
-- The base suite passed 14/14. From the project directory run `python -m pytest -q`, `python ../QA/check_views.py`, `python ../QA/check_rules.py` and `python ../QA/workload.py`. The QA scripts use assertions, so leave Python optimization disabled.
-- For optional browser checks install `python -m pip install playwright` and `python -m playwright install chromium` or set CHROMIUM_PATH to a local Chromium executable. Run `python ../QA/browser_check.py` and `python ../QA/workload.py --browser`. These dependencies are for QA only.
+- **View** means a Flask client exercised the updated forms with the PR 6 authentication controller, temporary user storage and a task/goal substitute. **Browser** means real Chromium interactions against the same preview. **Controller** uses PR 6 with in-memory repository substitutes. **Model** covers domain behavior only. A dash means the integrated manual run is pending.
+- Run the team suite from the repository root with `python -m pytest -q`. The baseline suite passed 14/14. Additional local checks covered both login return formats, anonymous access, simultaneous field errors, six directed task transitions, goal reopening, deletion and cross-account denials. The local QA harness is separate from the repository.
+- The task list and goal list are tabs on /productivity. Account tests use separate currency and password submissions. Repeat the tests against the merged build using fresh test accounts and a controlled clock for time-sensitive cases.
 
 ## Accounts and ownership
 
@@ -28,10 +28,10 @@ The action and expected result columns form the manual script. Start each case w
 | ID | Action | Expected result | Available evidence | Manual |
 |---|---|---|---|---|
 | AT-09 | Add Lab 10–11 then 12–11. | Save first, mark end time on second. | Model | — |
-| AT-10 | List 14:00 and 09:00 appointments. | 09:00 first. | Pending | — |
-| AT-11 | Move B from 12–13 into A at 10:30–11:30. Cancel warning. | B stays at 12–13. | Pending | — |
-| AT-12 | Delete A and reload. | A absent. | Pending | — |
-| AT-13 | With A at 10–11 add 11–12 then confirm 10:30–11:30. | No warning for touching. Conflicting title and times shown before override. | Model overlap only | — |
+| AT-10 | List 14:00 and 09:00 appointments. | 09:00 first. | Controller sorted a later entry inserted first | — |
+| AT-11 | Move B from 12–13 into A at 10:30–11:30. Cancel warning. | B stays at 12–13. | Controller preserved B on conflict | — |
+| AT-12 | Delete A and reload. | A absent. | Controller deletion | — |
+| AT-13 | With A at 10–11 add 11–12 then confirm 10:30–11:30. | No warning for touching. Conflicting title and times shown before override. | Controller touching and confirmed overlap | — |
 | AT-14 | Add Submit Report, 5 Dec 2026, High. | Starts To do. | View, browser | — |
 | AT-15 | Open task list. | Title, priority, due date and status visible. | View, browser | — |
 | AT-16 | Edit title and Medium to High while In progress. | Status preserved. | View, browser also checked Done | — |
@@ -47,12 +47,12 @@ The action and expected result columns form the manual script. Start each case w
 
 | ID | Action | Expected result | Available evidence | Manual |
 |---|---|---|---|---|
-| AT-24 | Add Tech Talk at 15:00 without end time. | Optional end accepted. | Model | — |
-| AT-25 | List events at 18:00 and 08:00. | 08:00 first. | Pending | — |
-| AT-26 | Rename delivered event then move start to tomorrow. | Rename retains delivery. Start change reschedules. | Model | — |
-| AT-27 | Delete event before one-hour reminder. | Reminder deleted and never displayed. | Schema cascade only | — |
-| AT-28 | At 14:15 save one-hour reminder for 15:00. | Immediate single delivery. | Model due check only | — |
-| AT-29 | Miss 14:00, sign in 14:30 then 14:40. | First login delivers, second does not. | Model delivery flag only | — |
+| AT-24 | Add Tech Talk at 15:00 without end time. | Optional end accepted. | Controller | — |
+| AT-25 | List events at 18:00 and 08:00. | 08:00 first. | Controller | — |
+| AT-26 | Rename delivered event then move start to tomorrow. | Rename retains delivery. Start change reschedules. | Controller | — |
+| AT-27 | Delete event before one-hour reminder. | Reminder deleted and never displayed. | Controller removal and schema cascade | — |
+| AT-28 | At 14:15 save one-hour reminder for 15:00. | Immediate single delivery. | Controller delivery and save call | — |
+| AT-29 | Miss 14:00, sign in 14:30 then 14:40. | First login delivers, second does not. | Controller polling once. Login wiring pending. | — |
 | AT-30 | With November Food add general November then padded food from Nov 15 to Dec 15. | General allowed, same normalized overlap rejected. | Model | — |
 | AT-31 | View budgets. | Show limits, dates, categories and thresholds. | Pending | — |
 | AT-32 | Reduce 1000 to 900 with 750 spent and 80% threshold. | Ignore self, cross threshold at 83.3%. | Model calculation only | — |
@@ -68,10 +68,10 @@ The action and expected result columns form the manual script. Start each case w
 
 | ID | Action | Expected result | Available evidence | Manual |
 |---|---|---|---|---|
-| AT-40 | Sign in with past, current and boundary items. | From now to before day 8, all pending tasks, active goals and current budget balances. | Model time boundaries only | — |
-| AT-41 | Apply Dec 1–7 2026 then Dec 10–5. | Separate activity lists. End-date error preserves previous range. | Model filter state | — |
-| AT-42 | Select all dates and padded lowercase food across months. | Only matching expenses and exact total. | Pending | — |
-| AT-43 | Switch Active, Completed and All for 50% and 100% goals. | First, second, both respectively. | Pending | — |
+| AT-40 | Sign in with past, current and boundary items. | From now to before day 8, all pending tasks, active goals and current budget balances. | Model boundaries and controller pending task | — |
+| AT-41 | Apply Dec 1–7 2026 then Dec 10–5. | Separate activity lists. End-date error preserves previous range. | PR 6 defect reproduced. In-range task omitted. Filter state model passed. | — |
+| AT-42 | Select all dates and padded lowercase food across months. | Only matching expenses and exact total. | Controller, 12.25 + 7.75 = 20.00, Rent excluded | — |
+| AT-43 | Switch Active, Completed and All for 50% and 100% goals. | First, second, both respectively. | Controller, all three filters | — |
 | AT-44 | Clear all-dates Food while goals show Completed. | Current month, all categories. Goals unchanged. | Model | — |
 
 ## NFR01 · synthetic timing run
@@ -80,10 +80,10 @@ Debian 13 Linux virtual machine, AMD EPYC 9V74, 9.7 GiB visible RAM, Python 3.12
 
 | Temporary report | 1 | 2 | 3 | 4 | 5 |
 |---|---:|---:|---:|---:|---:|
-| Dashboard | 115.5 | 59.6 | 64.5 | 63.8 | 62.3 |
-| Activity | 64.4 | 111.4 | 78.5 | 66.0 | 96.1 |
-| Financial | 82.0 | 62.8 | 82.4 | 63.6 | 81.9 |
-| Active goals | 64.7 | 92.4 | 61.0 | 115.0 | 65.0 |
+| Dashboard | 126.4 | 78.1 | 80.4 | 80.9 | 97.1 |
+| Activity | 97.6 | 97.2 | 63.6 | 98.6 | 96.5 |
+| Financial | 63.1 | 98.7 | 97.9 | 81.5 | 98.0 |
+| Active goals | 62.9 | 65.1 | 98.3 | 64.3 | 63.4 |
 
 These timings cover simplified SQL and plain report pages only. NFR01 remains open. Repeat on the merged application from successful sign-in to visible dashboard and from each filter submission to visible results. Record all 20 values and verify each is below 2000 ms.
 
@@ -93,9 +93,42 @@ Closed the seeded SQLite connection in DELETE journal mode. Copied the file into
 
 A second ordinary OS account was unavailable. Verify access denial from a separate account on the deployment machine. With the merged app stopped, repeat against a disposable real application database, launch the restored copy and verify overdue undelivered reminders appear only once. Retain the original database separately. Later changes are outside the snapshot.
 
-## Quality review and merge checks
+## Integrated run worksheet
 
-- The source archive includes repository interfaces but no concrete store or feature controllers. The design describes the intended end state. Confirm controller method names, session lookup, ownership checks and reminder payloads against README before merge.
-- The architecture tests check layer imports. Models expose structured validation errors. The expense constructor permits omitted today, so E must supply clock.today() during creation and editing to enforce AT-34. Use production PBKDF2 and keep FastTestHasher in tests only.
-- NFR06 checks passed on supplied views for multiple inline errors, generic login errors, hidden password values, missing CSRF rejection, unique field IDs and no horizontal overflow at 375 and 1280 pixels. Injected reminder markup rendered as text. Test reversed ranges in teammate forms after integration.
-- GitHub returned no open PRs for review. For each new PR record its number and revision, repeat tests, check changed files against ownership, inspect cross-account access and error handling, and verify no database, secret or cache files are tracked. No PR approval or merge was performed.
+Record the build SHA, date, tester, OS, CPU and RAM. With one user and 100 appointments, 100 tasks, 100 goals, 100 events, 100 budgets and 100 expenses, measure the visible results in seconds. Check correctness before accepting any trial. Each measurement must be under two seconds.
+
+| Operation | 1 | 2 | 3 | 4 | 5 | Result |
+|---|---|---|---|---|---|---|
+| Sign-in to dashboard | — | — | — | — | — | Pending |
+| Activity filter | — | — | — | — | — | Pending |
+| Financial filter | — | — | — | — | — | Pending |
+| Goal filter | — | — | — | — | — | Pending |
+
+| Recovery step on disposable build | Actual result |
+|---|---|
+| Stop the server and verify one closed database with no active journal. Save a protected copy. | Pending |
+| Confirm a separate ordinary OS account cannot read the backup folder or file. | Pending |
+| Move the test original aside. Restore the backup into the test app and reopen. Require a fresh sign-in. | Pending |
+| Compare all rows and flags. Check a missed reminder fires once and a delivered reminder stays silent. | Pending |
+
+## NFR05 · first-time user exercise
+
+Recruit five first-time student or university staff users. Give each a fresh signed-in test account with EGP selected, one To do task and no expenses. Start the timer when each participant receives the instructions. No hints during the run. Ask them to add a non-overlapping appointment, mark the existing task Done, record 50.25 EGP for Books and filter expenses to Books. Stop when the correct filtered total appears. Reload to verify all three saved changes. Count success only when all checks pass independently in under 10 minutes. At least four of five must succeed. Record anonymous participant codes only.
+
+| Participant | Appointment saved | Task Done | Expense saved | Books total 50.25 | Elapsed | Outcome |
+|---|---|---|---|---|---|---|
+| P1 | — | — | — | — | — | Pending |
+| P2 | — | — | — | — | — | Pending |
+| P3 | — | — | — | — | — | Pending |
+| P4 | — | — | — | — | — | Pending |
+| P5 | — | — | — | — | — | Pending |
+
+No participant sessions have been conducted. Score is undetermined.
+
+## Quality review · PR 6 (ae01847) and revised PR 8 files
+
+- **FR16.1 / AT-41** — With Dec 1–7 selected, a Dec 1 task appears in pending_tasks but the PR 6 activity response lacks a tasks key. Include owner tasks whose due dates fall within both inclusive boundaries. Recheck empty lists, first/last dates and reversed ranges.
+- **Controller contracts** — PR 6 returns User, Session and DashboardSummary at login. The guide expects Session and User. Both formats passed the revised view checks. Align dashboard, appointment and event entry points, summary keys and reminder return values before wiring the other views.
+- **AT-08** — PR 6 currently raises AuthorizationError on missing appointments and events. Follow the guide's NotFoundError convention. UI responses must be identical for absent and foreign records. Updated account and productivity routes return a generic 403 for either. The preview confirmed identical responses for missing and foreign task deletion.
+- **NFR06** — Chromium checked registration, sign-in, task validation, status preservation, goal completion and sign-out. Tasks, goals and profile fit 375 and 1280 pixel widths with unique IDs. A simulated reminder displayed title markup as literal text alongside its time. Real delivery, other pages and reversed range fields still require integration.
+- **Merge gate** — Repeat the tests with the team factory, persistent storage and all controllers. Check names and data shapes against the guide, inspect the changed-file list and exclude test data and secrets. This review was local and did not approve or merge a pull request.

@@ -1,28 +1,37 @@
 {% extends 'base.html' %}
 {% set task = kind == 'task' %}
 {% set label = 'Tasks' if task else 'Goals' %}
-{% set endpoint = 'tasks_goals.save_' ~ kind %}
+{% macro item_url(action, id) -%}
+  {% if task -%}
+    {{ url_for('tasks_goals.' ~ action ~ '_task', task_id=id) }}
+  {%- else -%}
+    {{ url_for('tasks_goals.' ~ action ~ '_goal', goal_id=id) }}
+  {%- endif %}
+{%- endmacro %}
 {% block title %}{{ label }}{% endblock %}
 {% macro editor(item=none, id=none) %}
-  {% set action = 'edit' if item else 'create' %}
+  {% set action = 'edit' if item else 'add' %}
   {% set retry = operation == action and selected == id %}
   {% set values = request.form if retry else (item or {}) %}
   {% set issues = errors if retry else {} %}
   {% set prefix = 'edit-' ~ id ~ '-' if item else 'new-' %}
-  <form method="post" action="{{ url_for(endpoint, record_id=id) }}" novalidate>
-    {{ token(action) }}
+  <form method="post" action="{{ item_url(action,id) if item else url_for('tasks_goals.add_' ~ kind) }}" novalidate>
+    {{ token() }}
     {{ form_field('title','Title',value=values.title|default(''),errors=issues,required=true,prefix=prefix) }}
     {% if task %}
-      {{ form_field('due_date','Due date','date',values.due_date|default(''),issues,required=true,prefix=prefix) }}
+      {{ form_field('due_date','Due date',values.due_date|default(''),'date',issues,required=true,prefix=prefix) }}
       {{ form_field('priority','Priority',value=values.priority|default('Medium'),errors=issues,options=priorities,required=true,prefix=prefix) }}
     {% else %}
-      {{ form_field('target_date','Target date (optional)','date',values.target_date|default(''),issues,prefix=prefix) }}
+      {{ form_field('target_date','Target date (optional)',values.target_date|default(''),'date',issues,prefix=prefix) }}
     {% endif %}
     <button>{{ 'Save changes' if item else 'Add ' ~ kind }}</button>
   </form>
 {% endmacro %}
 {% block content %}
-  <p class="eyebrow">My workspace</p>
+  <nav class="tabs" aria-label="Productivity">
+    <a href="{{ url_for('tasks_goals.index',tab='tasks') }}" {% if task %}aria-current="page"{% endif %}>Tasks</a>
+    <a href="{{ url_for('tasks_goals.index',tab='goals') }}" {% if not task %}aria-current="page"{% endif %}>Goals</a>
+  </nav>
   <h1>{{ label }} <span class="count">{{ records|length }}</span></h1>
   <div class="columns">
     <section class="panel">
@@ -44,20 +53,20 @@
             <p>{{ item.progress }}% complete · {{ 'Target ' ~ item.target_date if item.target_date else 'No target date' }}</p>
             <progress value="{{ item.progress }}" max="100" aria-label="Goal progress"></progress>
           {% endif %}
-          <form class="inline" method="post" action="{{ url_for(endpoint, record_id=id) }}" novalidate>
-            {{ token('status' if task else 'progress') }}
+          <form class="inline" method="post" action="{{ url_for('tasks_goals.update_task_status',task_id=id) if task else url_for('tasks_goals.update_goal_progress',goal_id=id) }}" novalidate>
+            {{ token() }}
             {% if task %}
               {{ form_field('status','Status',value=item.status,errors=issues,options=statuses,required=true,prefix=id ~ '-') }}
             {% else %}
-              {{ form_field('progress','Progress (%)','number',request.form.get('progress') if operation == 'progress' and selected == id else item.progress,issues,required=true,prefix=id ~ '-',min=0,max=100) }}
+              {{ form_field('progress','Progress (%)',request.form.get('progress') if operation == 'progress' and selected == id else item.progress,'number',issues,required=true,prefix=id ~ '-',min=0,max=100) }}
             {% endif %}
             <button class="quiet">Update</button>
           </form>
           <details {% if operation == 'edit' and selected == id %}open{% endif %}>
             <summary>Edit {{ kind }}</summary>
             {{ editor(item,id) }}
-            <form method="post" action="{{ url_for(endpoint, record_id=id) }}" onsubmit="return confirm('Delete this {{ kind }} permanently?')">
-              {{ token('delete') }}
+            <form method="post" action="{{ item_url('delete',id) }}" onsubmit="return confirm('Delete this {{ kind }} permanently?')">
+              {{ token() }}
               <button class="danger">Delete {{ kind }}</button>
             </form>
           </details>

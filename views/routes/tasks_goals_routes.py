@@ -1,34 +1,35 @@
-"""Task and goal HTTP adapters. Controllers enforce ownership and domain rules."""
+"""Productivity forms adapt HTML input to the team controller API."""
 from datetime import date
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from models.enums import TaskPriority, TaskStatus
-from models.exceptions import ValidationError
-from .auth_routes import services, signed_in
+from models.exceptions import AuthorizationError, NotFoundError, ValidationError
+from views.web_app import get_controllers, get_current_session, login_required
 
-bp = Blueprint("tasks_goals", __name__)
+tasks_goals_bp = Blueprint("tasks_goals", __name__)
+
+
+@tasks_goals_bp.errorhandler(NotFoundError)
+@tasks_goals_bp.errorhandler(AuthorizationError)
+def access_denied(error):
+  return "Access denied.", 403
+
+
+@tasks_goals_bp.get("/productivity")
+@login_required
+def index():
+  return page("goal" if request.args.get("tab") == "goals" else "task")
 
 
 def page(kind, errors=None, operation=None, record_id=None):
-  controller = services()["task_goal"]
-  records = controller.list_tasks(g.active) if kind == "task" else controller.list_goals(g.active)
+  controller = get_controllers()["task_goal"]
+  active = get_current_session()
+  records = controller.list_tasks(active) if kind == "task" else controller.list_goals(active)
   return render_template(
     "tasks_goals.html", kind=kind, records=list(records), errors=errors or {},
     operation=operation, selected=record_id, priorities=TaskPriority, statuses=TaskStatus,
   )
-
-
-@bp.get("/tasks")
-@signed_in
-def tasks():
-  return page("task")
-
-
-@bp.get("/goals")
-@signed_in
-def goals():
-  return page("goal")
 
 
 def details(kind):
@@ -51,47 +52,77 @@ def details(kind):
   return fields
 
 
-@bp.post("/tasks")
-@bp.post("/tasks/<record_id>")
-@signed_in
-def save_task(record_id=None):
-  return save("task", record_id)
+def progress_value():
+  raw = request.form.get("progress", "").strip()
+  if not raw.isascii() or not raw.isdigit() or len(raw) > 3:
+    raise ValidationError({"progress": "Enter a whole number from 0 to 100."})
+  return int(raw)
 
 
-@bp.post("/goals")
-@bp.post("/goals/<record_id>")
-@signed_in
-def save_goal(record_id=None):
-  return save("goal", record_id)
-
-
-def save(kind, record_id):
-  controller = services()["task_goal"]
-  action = request.form.get("action")
+def submit(kind, action, method, record_id=None):
+  """Only route functions choose the controller method and record type."""
+  args = [get_current_session()]
+  if record_id is not None:
+    args.append(record_id)
   try:
-    if action == "create" and record_id is None:
-      create = controller.create_task if kind == "task" else controller.create_goal
-      create(g.active, **details(kind))
-    elif not record_id:
-      abort(400)
-    elif action == "edit":
-      edit = controller.edit_task if kind == "task" else controller.edit_goal
-      edit(g.active, record_id, **details(kind))
-    elif action == "delete":
-      delete = controller.delete_task if kind == "task" else controller.delete_goal
-      delete(g.active, record_id)
-    elif action == "status" and kind == "task":
-      controller.update_task_status(g.active, record_id, request.form.get("status", ""))
-    elif action == "progress" and kind == "goal":
-      try:
-        progress = int(request.form.get("progress", ""))
-      except ValueError:
-        raise ValidationError({"progress": "Enter a whole number from 0 to 100."}) from None
-      controller.update_goal_progress(g.active, record_id, progress)
+    if action in ("add", "edit"):
+      method(*args, **details(kind))
+    elif action == "status":
+      method(*args, request.form.get("status", ""))
+    elif action == "progress":
+      method(*args, progress_value())
     else:
-      abort(400)
+      method(*args)
   except ValidationError as exc:
     return page(kind, exc.field_errors, action, record_id), 422
   result = "deleted" if action == "delete" else "saved"
   flash(f"{kind.capitalize()} {result}.", "success")
-  return redirect(url_for(f"tasks_goals.{kind}s"), 303)
+  return redirect(url_for("tasks_goals.index", tab=kind + "s"), 303)
+
+
+@tasks_goals_bp.post("/tasks/add")
+@login_required
+def add_task():
+  return submit("task", "add", get_controllers()["task_goal"].add_task)
+
+
+@tasks_goals_bp.post("/tasks/<task_id>/edit")
+@login_required
+def edit_task(task_id):
+  return submit("task", "edit", get_controllers()["task_goal"].edit_task, task_id)
+
+
+@tasks_goals_bp.post("/tasks/<task_id>/status")
+@login_required
+def update_task_status(task_id):
+  return submit("task", "status", get_controllers()["task_goal"].update_task_status, task_id)
+
+
+@tasks_goals_bp.post("/tasks/<task_id>/delete")
+@login_required
+def delete_task(task_id):
+  return submit("task", "delete", get_controllers()["task_goal"].delete_task, task_id)
+
+
+@tasks_goals_bp.post("/goals/add")
+@login_required
+def add_goal():
+  return submit("goal", "add", get_controllers()["task_goal"].add_goal)
+
+
+@tasks_goals_bp.post("/goals/<goal_id>/edit")
+@login_required
+def edit_goal(goal_id):
+  return submit("goal", "edit", get_controllers()["task_goal"].edit_goal, goal_id)
+
+
+@tasks_goals_bp.post("/goals/<goal_id>/progress")
+@login_required
+def update_goal_progress(goal_id):
+  return submit("goal", "progress", get_controllers()["task_goal"].update_goal_progress, goal_id)
+
+
+@tasks_goals_bp.post("/goals/<goal_id>/delete")
+@login_required
+def delete_goal(goal_id):
+  return submit("goal", "delete", get_controllers()["task_goal"].delete_goal, goal_id)

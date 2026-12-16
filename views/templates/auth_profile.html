@@ -13,12 +13,12 @@
         {% if registering %}
           {{ form_field('full_name','Full name',value=request.form.get('full_name',''),errors=errors,required=true,autocomplete='name') }}
         {% endif %}
-        {{ form_field('email','Email','email',request.form.get('email',''),errors=errors,required=true,autocomplete='username') }}
-        {{ form_field('password','Password','password',errors=errors,required=true,hint=rules if registering else '',autocomplete='new-password' if registering else 'current-password') }}
+        {{ form_field('email','Email',request.form.get('email',''),'email',errors=errors,required=true,autocomplete='username') }}
+        {{ form_field('password','Password',field_type='password',errors=errors,required=true,hint=rules if registering else '',autocomplete='new-password' if registering else 'current-password') }}
         <button>{{ heading }}</button>
       </form>
       {% if registering %}
-        <p>Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+        <p>Already registered? <a href="{{ url_for('auth.sign_in') }}">Sign in</a></p>
       {% else %}
         <p>New here? <a href="{{ url_for('auth.register') }}">Create account</a></p>
       {% endif %}
@@ -28,27 +28,27 @@
     <h1>{{ heading }}</h1>
     <div class="columns">
       {% set values = request.form if action == 'profile' else profile %}
-      <form class="panel" method="post" novalidate>
-        {{ token('profile') }}
+      <form class="panel" action="{{ url_for('auth.profile') }}" method="post" novalidate>
+        {{ token() }}
         <h2>Personal details</h2>
         <p>{{ profile.email }}</p>
         {{ form_field('full_name','Full name',value=values.full_name,errors=errors,required=true,autocomplete='name') }}
         {{ form_field('role','Role',value=values.role,errors=errors,options=roles) }}
-        {{ form_field('phone','Phone','tel',values.phone,errors,autocomplete='tel') }}
+        {{ form_field('phone','Phone',values.phone,'tel',errors,autocomplete='tel') }}
         <button>Save details</button>
       </form>
       <div class="stack">
-        <form class="panel" method="post" novalidate>
-          {{ token('currency') }}
+        <form class="panel" action="{{ url_for('auth.currency') }}" method="post" novalidate>
+          {{ token() }}
           <h2>Money preferences</h2>
           {{ form_field('currency','Currency',value=request.form.get('currency') if action == 'currency' else profile.currency,errors=errors,options=currencies,required=true,hint='Currency is locked while you have budgets or expenses.') }}
           <button>Save currency</button>
         </form>
-        <form class="panel" method="post" novalidate>
-          {{ token('password') }}
+        <form class="panel" action="{{ url_for('auth.password') }}" method="post" novalidate>
+          {{ token() }}
           <h2>Security</h2>
-          {{ form_field('current_password','Current password','password',errors=errors,required=true,autocomplete='current-password') }}
-          {{ form_field('new_password','New password','password',errors=errors,required=true,autocomplete='new-password',hint=rules) }}
+          {{ form_field('current_password','Current password',field_type='password',errors=errors,required=true,autocomplete='current-password') }}
+          {{ form_field('new_password','New password',field_type='password',errors=errors,required=true,autocomplete='new-password',hint=rules) }}
           <button>Change password</button>
         </form>
       </div>

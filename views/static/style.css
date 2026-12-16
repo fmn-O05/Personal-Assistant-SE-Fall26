@@ -81,3 +81,11 @@ summary { cursor: pointer; }
   .bar button { padding: .5rem; }
   input[type=date] { appearance: none; min-height: 3rem; }
 }
+.tabs { margin-bottom: 1rem; }
+.field-error { display: block; color: var(--red); font-size: .9rem; margin-top: .3rem; }
+.card { background: white; padding: 1.2rem; border: 1px solid var(--line); border-radius: 1rem; overflow-x: auto; }
+.btn { display: inline-block; padding: .6rem .9rem; border-radius: .55rem; cursor: pointer; text-decoration: none; }
+a.btn { background: var(--teal); color: white; }
+.data-table { width: 100%; border-collapse: collapse; text-align: left; }
+.data-table th, .data-table td { border-bottom: 1px solid var(--line); padding: .75rem; overflow-wrap: anywhere; }
+.data-table th, .banner.info { background: #e1f1f4; color: #164660; }

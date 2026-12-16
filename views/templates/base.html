@@ -1,4 +1,4 @@
-{% macro form_field(name,label,type='text',value='',errors=none,options=none,required=false,prefix='',hint='',autocomplete='off',min=none,max=none) %}
+{% macro form_field(name,label,value='',field_type='text',errors=none,required=false,options=none,prefix='',hint='',autocomplete='off',min=none,max=none) %}
   {% set id = prefix ~ name %}
   {% set error = (errors or {}).get(name) %}
   <div class="field">
@@ -17,18 +17,17 @@
         {% endfor %}
       </select>
     {% else %}
-      <input {{ attrs }} type="{{ type }}"
-        {% if type != 'password' %}value="{{ value if value is not none else '' }}"{% endif %}
+      <input {{ attrs }} type="{{ field_type }}"
+        {% if field_type != 'password' %}value="{{ value if value is not none else '' }}"{% endif %}
         {% if min is not none %}min="{{ min }}"{% endif %}
         {% if max is not none %}max="{{ max }}"{% endif %}>
     {% endif %}
-    {% if error %}<small id="{{ id }}-error" role="alert">{{ error }}</small>{% endif %}
+    {% if error %}<span class="field-error" id="{{ id }}-error" role="alert">{{ error }}</span>{% endif %}
     {% if hint %}<small id="{{ id }}-hint">{{ hint }}</small>{% endif %}
   </div>
 {% endmacro %}
-{% macro token(action='') %}
+{% macro token() %}
   <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-  {% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}
 {% endmacro %}
 <!doctype html>
 <html lang="en">
@@ -41,10 +40,10 @@
   <body>
     <header>
       <div class="wrap bar">
-        <a class="brand" href="{{ url_for('auth.home') }}"><b aria-hidden="true">✓</b> Personal Assistant</a>
-        {% if g.active %}
+        <a class="brand" href="{{ url_for('dashboard.index' if current_user else 'auth.sign_in') }}"><b aria-hidden="true">✓</b> Personal Assistant</a>
+        {% if current_user %}
           <nav aria-label="Main">
-            {% for endpoint, label in [('dashboard.index','Dashboard'),('tasks_goals.tasks','Tasks'),('tasks_goals.goals','Goals'),('schedule.index','Schedule'),('finance.index','Finance'),('auth.profile','Profile')] %}
+            {% for endpoint, label in [('dashboard.index','Dashboard'),('tasks_goals.index','Tasks & goals'),('schedule.index','Schedule'),('finance.index','Finance'),('auth.profile','Profile')] %}
               {% if endpoint in endpoints %}
                 <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
               {% endif %}
@@ -62,17 +61,17 @@
       </div>
       {% block content %}{% endblock %}
     </main>
-    {% if g.active %}
+    {% if current_user %}
       <script>
         async function poll() {
           try {
             const response = await fetch('/api/reminders/due', {cache: 'no-store'});
             if (!response.ok || response.redirected) return;
             const data = await response.json();
-            for (const item of data.reminders ?? data) {
+            for (const item of data.reminders ?? []) {
               const box = document.createElement('div');
               box.className = 'banner reminder';
-              box.textContent = item.message ?? item.title ?? String(item);
+              box.textContent = [item.title, item.start_time].filter(Boolean).join(' · ');
               document.getElementById('messages').append(box);
             }
           } catch { /* Retry on the next tick if offline. */ }
