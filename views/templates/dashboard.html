@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<p class="eyebrow">Overview</p>
+<h1>Dashboard</h1>
+
+<div class="columns">
+  <section class="stack">
+    <article class="panel">
+      <div class="row">
+        <h2>Upcoming Appointments (Next 7 Days)</h2>
+        <span class="count">{{ overview["upcoming_appointments"]|length }}</span>
+      </div>
+      {% if overview["upcoming_appointments"] %}
+        <ul>
+          {% for appt in overview["upcoming_appointments"] %}
+            <li>
+              <strong>{{ appt.title }}</strong> —
+              {{ appt.start_time.strftime("%Y-%m-%d %H:%M") }} to {{ appt.end_time.strftime("%Y-%m-%d %H:%M") }}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No upcoming appointments in the next 7 days.</p>
+      {% endif %}
+    </article>
+
+    <article class="panel">
+      <div class="row">
+        <h2>Upcoming Events (Next 7 Days)</h2>
+        <span class="count">{{ overview["upcoming_events"]|length }}</span>
+      </div>
+      {% if overview["upcoming_events"] %}
+        <ul>
+          {% for ev in overview["upcoming_events"] %}
+            <li>
+              <strong>{{ ev.title }}</strong> —
+              {{ ev.start_time.strftime("%Y-%m-%d %H:%M") }}
+              {% if ev.end_time %} to {{ ev.end_time.strftime("%Y-%m-%d %H:%M") }}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No upcoming events in the next 7 days.</p>
+      {% endif %}
+    </article>
+
+    <article class="panel">
+      <div class="row">
+        <h2>Pending Tasks</h2>
+        <span class="count">{{ overview["pending_tasks"]|length }}</span>
+      </div>
+      {% if overview["pending_tasks"] %}
+        <ul>
+          {% for task in overview["pending_tasks"] %}
+            <li>
+              <strong>{{ task.title }}</strong> — Due {{ task.due_date.isoformat() }}
+              <span class="pill">{{ task.status.value }}</span>
+              <span class="pill">{{ task.priority.value }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No pending tasks.</p>
+      {% endif %}
+    </article>
+
+    <article class="panel">
+      <div class="row">
+        <h2>Active Goals</h2>
+        <span class="count">{{ overview["active_goals"]|length }}</span>
+      </div>
+      {% if overview["active_goals"] %}
+        <ul>
+          {% for goal in overview["active_goals"] %}
+            <li>
+              <strong>{{ goal.title }}</strong> — {{ goal.progress }}%
+              {% if goal.target_date %} (Target: {{ goal.target_date.isoformat() }}){% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No active goals.</p>
+      {% endif %}
+    </article>
+
+    <article class="panel">
+      <div class="row">
+        <h2>Current Budgets</h2>
+        <span class="count">{{ overview["current_budgets"]|length }}</span>
+      </div>
+      {% if overview["current_budgets"] %}
+        <ul>
+          {% for entry in overview["current_budgets"] %}
+            <li>
+              <strong>{{ entry["budget"].category or "General" }}</strong>:
+              Spent {{ entry["total_spent"] }} / Limit {{ entry["budget"].amount }}
+              (Remaining: {{ entry["remaining"] }})
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No budgets active today.</p>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="stack">
+    <article class="panel" id="activity-summary">
+      <h2>Activity Summary</h2>
+      <form method="post" action="{{ url_for('dashboard.filter_activity') }}" novalidate>
+        <div class="inline">
+          <div class="field">
+            <label for="activity_start_date">From</label>
+            <input id="activity_start_date" name="activity_start_date" type="date" value="{{ summary.activity_start_date.isoformat() }}">
+            {% if activity_errors.get("start_date") %}
+              <span class="field-error" role="alert">{{ activity_errors["start_date"] }}</span>
+            {% endif %}
+          </div>
+          <div class="field">
+            <label for="activity_end_date">To</label>
+            <input id="activity_end_date" name="activity_end_date" type="date" value="{{ summary.activity_end_date.isoformat() }}">
+            {% if activity_errors.get("end_date") %}
+              <span class="field-error" role="alert">{{ activity_errors["end_date"] }}</span>
+            {% endif %}
+          </div>
+          <button type="submit" name="action" value="filter">Filter</button>
+          <button type="submit" name="action" value="clear" class="quiet">Clear filters</button>
+        </div>
+      </form>
+
+      <h3>Appointments ({{ activity_summary["appointments"]|length }})</h3>
+      <ul>
+        {% for appt in activity_summary["appointments"] %}
+          <li>{{ appt.title }} — {{ appt.start_time.strftime("%Y-%m-%d %H:%M") }}</li>
+        {% else %}
+          <li>No matching appointments.</li>
+        {% endfor %}
+      </ul>
+
+      <h3>Events ({{ activity_summary["events"]|length }})</h3>
+      <ul>
+        {% for ev in activity_summary["events"] %}
+          <li>{{ ev.title }} — {{ ev.start_time.strftime("%Y-%m-%d %H:%M") }}</li>
+        {% else %}
+          <li>No matching events.</li>
+        {% endfor %}
+      </ul>
+
+      <h3>Tasks ({{ activity_summary["tasks"]|length }})</h3>
+      <ul>
+        {% for task in activity_summary["tasks"] %}
+          <li>{{ task.title }} — Due {{ task.due_date.isoformat() }} ({{ task.status.value }}, {{ task.priority.value }})</li>
+        {% else %}
+          <li>No matching tasks.</li>
+        {% endfor %}
+      </ul>
+    </article>
+
+    <article class="panel" id="financial-summary">
+      <h2>Financial Summary</h2>
+      <form method="post" action="{{ url_for('dashboard.filter_financial') }}" novalidate>
+        <div class="field">
+          <label for="financial_all_dates">
+            <input id="financial_all_dates" name="financial_all_dates" type="checkbox" value="1" {% if summary.financial_all_dates %}checked{% endif %}>
+            All dates
+          </label>
+        </div>
+        <div class="inline">
+          <div class="field">
+            <label for="financial_start_date">From</label>
+            <input id="financial_start_date" name="financial_start_date" type="date" value="{{ summary.financial_start_date.isoformat() if summary.financial_start_date else '' }}">
+            {% if financial_errors.get("start_date") %}
+              <span class="field-error" role="alert">{{ financial_errors["start_date"] }}</span>
+            {% endif %}
+          </div>
+          <div class="field">
+            <label for="financial_end_date">To</label>
+            <input id="financial_end_date" name="financial_end_date" type="date" value="{{ summary.financial_end_date.isoformat() if summary.financial_end_date else '' }}">
+            {% if financial_errors.get("end_date") %}
+              <span class="field-error" role="alert">{{ financial_errors["end_date"] }}</span>
+            {% endif %}
+          </div>
+          <div class="field">
+            <label for="financial_category">Category</label>
+            <input id="financial_category" name="financial_category" type="text" value="{{ summary.financial_category }}" placeholder="All categories">
+          </div>
+          <button type="submit" name="action" value="filter">Filter</button>
+          <button type="submit" name="action" value="clear" class="quiet">Clear filters</button>
+        </div>
+      </form>
+      <p><strong>Total:</strong> {{ financial_summary["total"] }}</p>
+      <ul>
+        {% for exp in financial_summary["expenses"] %}
+          <li>{{ exp.date.isoformat() }} — {{ exp.category }}: {{ exp.amount }}{% if exp.description %} ({{ exp.description }}){% endif %}</li>
+        {% else %}
+          <li>No matching expenses.</li>
+        {% endfor %}
+      </ul>
+    </article>
+
+    <article class="panel" id="goal-summary">
+      <h2>Goal Summary</h2>
+      <form method="post" action="{{ url_for('dashboard.filter_goals') }}" novalidate>
+        <div class="inline">
+          <div class="field">
+            <label for="goal_filter">Status</label>
+            <select id="goal_filter" name="goal_filter">
+              {% for opt in ["Active", "Completed", "All"] %}
+                <option value="{{ opt }}" {% if summary.goal_filter.value == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+            {% if goal_errors.get("goal_filter") %}
+              <span class="field-error" role="alert">{{ goal_errors["goal_filter"] }}</span>
+            {% endif %}
+          </div>
+          <button type="submit" name="action" value="filter">Filter</button>
+          <button type="submit" name="action" value="clear" class="quiet">Clear filters</button>
+        </div>
+      </form>
+      <ul>
+        {% for goal in goal_summary["goals"] %}
+          <li>{{ goal.title }} — {{ goal.progress }}% ({{ "Completed" if goal.is_completed() else "Active" }})</li>
+        {% else %}
+          <li>No matching goals.</li>
+        {% endfor %}
+      </ul>
+    </article>
+  </section>
+</div>
+{% endblock %}
