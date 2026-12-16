@@ -35,7 +35,7 @@ def access_denied(error):
 def show_form(form, record_id, values, errors=None):
     return render_template(
         "finance.html", form=form, record_id=record_id, values=values, errors=errors or {},
-    ), 400 if errors else 200
+    ), 422 if errors else 200
 
 
 @finance_bp.get("/finance")
@@ -82,7 +82,10 @@ def saved(message, alerts=()):
             status = f"reached the {alert.threshold_percent}% threshold"
         else:
             status = "is over budget"
-        flash(f"{alert.budget_label} {status}. Spent {alert.total_spent:.2f} of {alert.budget_amount:.2f}.", "warning")
+        flash(
+            f"{alert.budget_label} {status}. Spent {alert.total_spent:.2f} of {alert.budget_amount:.2f}.",
+            alert.alert_type.value,
+        )
     return redirect(url_for("finance.index"), code=303)
 
 
