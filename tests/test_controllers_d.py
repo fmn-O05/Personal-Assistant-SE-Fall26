@@ -52,9 +52,7 @@ from security import FastTestHasher
 from views.web_app import create_app, end_user_session
 
 
-class InMemoryStore(
-    UserRepository, ScheduleRepository, ProductivityRepository, FinanceRepository
-):
+class InMemoryStore(UserRepository, ScheduleRepository, ProductivityRepository, FinanceRepository):
     def __init__(self) -> None:
         self.users: dict[str, User] = {}
         self.appointments: dict[str, Appointment] = {}
@@ -428,7 +426,9 @@ def test_dashboard_controller_overview_and_three_summaries():
     event_ctrl.add_event(sess_a, "Tomorrow Event", datetime(2026, 12, 17, 16, 0))
 
     store.save_task(Task("t1", uid, "Pending Task", date(2026, 12, 19), TaskPriority.HIGH))
-    store.save_task(Task("t2", uid, "Done Task", date(2026, 12, 17), TaskPriority.LOW, TaskStatus.DONE))
+    store.save_task(
+        Task("t2", uid, "Done Task", date(2026, 12, 17), TaskPriority.LOW, TaskStatus.DONE)
+    )
     store.save_goal(Goal("g1", uid, "Active Goal", progress=40))
     store.save_goal(Goal("g2", uid, "Completed Goal", progress=100))
 
@@ -459,9 +459,13 @@ def test_dashboard_controller_overview_and_three_summaries():
     assert fin["total"] == Decimal("350.50")
 
     # AT-43 Goal Summary Active / Completed / All
-    assert [g.title for g in dash_ctrl.get_goal_summary(sess_a, summary)["goals"]] == ["Active Goal"]
+    assert [g.title for g in dash_ctrl.get_goal_summary(sess_a, summary)["goals"]] == [
+        "Active Goal"
+    ]
     dash_ctrl.update_goal_filter(sess_a, summary, GoalFilter.COMPLETED)
-    assert [g.title for g in dash_ctrl.get_goal_summary(sess_a, summary)["goals"]] == ["Completed Goal"]
+    assert [g.title for g in dash_ctrl.get_goal_summary(sess_a, summary)["goals"]] == [
+        "Completed Goal"
+    ]
     dash_ctrl.update_goal_filter(sess_a, summary, GoalFilter.ALL)
     assert len(dash_ctrl.get_goal_summary(sess_a, summary)["goals"]) == 2
 
@@ -552,7 +556,9 @@ def test_flask_web_app_dashboard_and_schedule_routes():
     assert client.get("/api/reminders/due").get_json() == {"reminders": []}
 
     # GET /schedule delivers due reminder AND renders its status as Delivered (not Scheduled)
-    sched_due = Event("ev-sched-due", sess_ali.user_id, "Due On Load", datetime(2026, 12, 16, 15, 0))
+    sched_due = Event(
+        "ev-sched-due", sess_ali.user_id, "Due On Load", datetime(2026, 12, 16, 15, 0)
+    )
     sched_due.set_reminder(ReminderOption.ONE_HOUR)
     store.save_event(sched_due)
     r_sched = client.get("/schedule")
@@ -596,9 +602,7 @@ def test_flask_web_app_dashboard_and_schedule_routes():
     assert len(appt_ctrl.list_appointments(sess_ali)) == 2
 
     # Cross-account access returns generic denial (no existence leak)
-    r_cross = client.post(
-        f"/appointments/{other_appt.item_id}/delete", follow_redirects=True
-    )
+    r_cross = client.post(f"/appointments/{other_appt.item_id}/delete", follow_redirects=True)
     assert b"Access denied." in r_cross.data
 
     # Dashboard renders user currency and clears/preserves filters via DashboardController

@@ -64,7 +64,11 @@ class AuthController(BaseController):
         except ValidationError as exc:
             errors.update(exc.field_errors)
 
-        if confirm_password is not None and isinstance(password, str) and password != confirm_password:
+        if (
+            confirm_password is not None
+            and isinstance(password, str)
+            and password != confirm_password
+        ):
             errors["confirm_password"] = "Passwords do not match."
 
         if "email" not in errors and isinstance(email, str) and email.strip():
@@ -88,7 +92,12 @@ class AuthController(BaseController):
         return user
 
     def sign_in(self, email: str, password: str) -> tuple[Session, User]:
-        if not isinstance(email, str) or not email.strip() or not isinstance(password, str) or not password:
+        if (
+            not isinstance(email, str)
+            or not email.strip()
+            or not isinstance(password, str)
+            or not password
+        ):
             raise AuthenticationError("Invalid email or password.")
 
         normalized = normalize_email(email)

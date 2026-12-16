@@ -363,7 +363,11 @@ class Event(ScheduleItem):
         self._start_time = start_time
         self._end_time = end_time
 
-        if start_changed and self._reminder is not None and self._reminder.option != ReminderOption.NONE:
+        if (
+            start_changed
+            and self._reminder is not None
+            and self._reminder.option != ReminderOption.NONE
+        ):
             self._reminder.reschedule(self._start_time, self._reminder.option)
 
         return start_changed
@@ -396,7 +400,11 @@ class Event(ScheduleItem):
             self._reminder.reschedule(self._start_time, parsed_option)
             return self._reminder
 
-        rid = reminder_id.strip() if isinstance(reminder_id, str) and reminder_id.strip() else uuid.uuid4().hex
+        rid = (
+            reminder_id.strip()
+            if isinstance(reminder_id, str) and reminder_id.strip()
+            else uuid.uuid4().hex
+        )
         self._reminder = Reminder(
             reminder_id=rid,
             event_id=self._item_id,

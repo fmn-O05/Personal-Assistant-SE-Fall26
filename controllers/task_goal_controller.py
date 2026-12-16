@@ -26,7 +26,11 @@ class TaskGoalController(BaseController):
         return self._repo.list_tasks_by_owner(active.user_id)
 
     def add_task(
-        self, session: Optional[Session], title: str, due_date: date, priority: TaskPriority | str,
+        self,
+        session: Optional[Session],
+        title: str,
+        due_date: date,
+        priority: TaskPriority | str,
     ) -> Task:
         active = self.require_active_session(session)
         task = Task(uuid.uuid4().hex, active.user_id, title, due_date, priority)
@@ -34,7 +38,11 @@ class TaskGoalController(BaseController):
         return task
 
     def edit_task(
-        self, session: Optional[Session], task_id: str, title: str, due_date: date,
+        self,
+        session: Optional[Session],
+        task_id: str,
+        title: str,
+        due_date: date,
         priority: TaskPriority | str,
     ) -> Task:
         task = self._owned_task(session, task_id)
@@ -43,7 +51,10 @@ class TaskGoalController(BaseController):
         return task
 
     def update_task_status(
-        self, session: Optional[Session], task_id: str, new_status: TaskStatus | str,
+        self,
+        session: Optional[Session],
+        task_id: str,
+        new_status: TaskStatus | str,
     ) -> Task:
         task = self._owned_task(session, task_id)
         task.update_status(new_status)
@@ -67,7 +78,10 @@ class TaskGoalController(BaseController):
         return self._repo.list_goals_by_owner(active.user_id)
 
     def add_goal(
-        self, session: Optional[Session], title: str, target_date: Optional[date] = None,
+        self,
+        session: Optional[Session],
+        title: str,
+        target_date: Optional[date] = None,
     ) -> Goal:
         active = self.require_active_session(session)
         goal = Goal(uuid.uuid4().hex, active.user_id, title, target_date)
@@ -75,7 +89,11 @@ class TaskGoalController(BaseController):
         return goal
 
     def edit_goal(
-        self, session: Optional[Session], goal_id: str, title: str, target_date: Optional[date] = None,
+        self,
+        session: Optional[Session],
+        goal_id: str,
+        title: str,
+        target_date: Optional[date] = None,
     ) -> Goal:
         goal = self._owned_goal(session, goal_id)
         goal.edit_details(title, target_date)
@@ -83,7 +101,10 @@ class TaskGoalController(BaseController):
         return goal
 
     def update_goal_progress(
-        self, session: Optional[Session], goal_id: str, progress: int,
+        self,
+        session: Optional[Session],
+        goal_id: str,
+        progress: int,
     ) -> Goal:
         goal = self._owned_goal(session, goal_id)
         goal.update_progress(progress)

@@ -1,4 +1,5 @@
 """Productivity forms adapt HTML input to the team controller API."""
+
 from datetime import date
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -27,8 +28,14 @@ def page(kind, errors=None, operation=None, record_id=None):
     active = get_current_session()
     records = controller.list_tasks(active) if kind == "task" else controller.list_goals(active)
     return render_template(
-        "tasks_goals.html", kind=kind, records=list(records), errors=errors or {},
-        operation=operation, selected=record_id, priorities=TaskPriority, statuses=TaskStatus,
+        "tasks_goals.html",
+        kind=kind,
+        records=list(records),
+        errors=errors or {},
+        operation=operation,
+        selected=record_id,
+        priorities=TaskPriority,
+        statuses=TaskStatus,
     )
 
 

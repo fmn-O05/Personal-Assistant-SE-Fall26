@@ -34,16 +34,24 @@ def _timestamp(value: Optional[datetime]) -> Optional[str]:
 
 def _user(row: sqlite3.Row) -> User:
     return User(
-        row["user_id"], row["full_name"], row["email"],
-        row["password_hash"], row["password_salt"],
-        role=row["role"], phone=row["phone"], currency=row["currency"],
+        row["user_id"],
+        row["full_name"],
+        row["email"],
+        row["password_hash"],
+        row["password_salt"],
+        role=row["role"],
+        phone=row["phone"],
+        currency=row["currency"],
     )
 
 
 def _appointment(row: sqlite3.Row) -> Appointment:
     return Appointment(
-        row["item_id"], row["owner_id"], row["title"],
-        datetime.fromisoformat(row["start_time"]), datetime.fromisoformat(row["end_time"]),
+        row["item_id"],
+        row["owner_id"],
+        row["title"],
+        datetime.fromisoformat(row["start_time"]),
+        datetime.fromisoformat(row["end_time"]),
     )
 
 
@@ -60,7 +68,10 @@ def _event(row: sqlite3.Row) -> Event:
     if row["reminder_id"] is not None:
         scheduled = row["scheduled_time"]
         reminder = Reminder(
-            row["reminder_id"], row["item_id"], row["option"], event_start=start,
+            row["reminder_id"],
+            row["item_id"],
+            row["option"],
+            event_start=start,
             scheduled_time=datetime.fromisoformat(scheduled) if scheduled else None,
             delivered=bool(row["delivered"]),
         )
@@ -69,8 +80,12 @@ def _event(row: sqlite3.Row) -> Event:
 
 def _task(row: sqlite3.Row) -> Task:
     return Task(
-        row["task_id"], row["owner_id"], row["title"], date.fromisoformat(row["due_date"]),
-        row["priority"], row["status"],
+        row["task_id"],
+        row["owner_id"],
+        row["title"],
+        date.fromisoformat(row["due_date"]),
+        row["priority"],
+        row["status"],
     )
 
 
@@ -81,9 +96,13 @@ def _goal(row: sqlite3.Row) -> Goal:
 
 def _budget(row: sqlite3.Row) -> Budget:
     return Budget(
-        row["budget_id"], row["owner_id"], Decimal(row["amount"]),
-        date.fromisoformat(row["start_date"]), date.fromisoformat(row["end_date"]),
-        row["threshold_percent"], row["category"],
+        row["budget_id"],
+        row["owner_id"],
+        Decimal(row["amount"]),
+        date.fromisoformat(row["start_date"]),
+        date.fromisoformat(row["end_date"]),
+        row["threshold_percent"],
+        row["category"],
         threshold_alert_triggered=bool(row["threshold_alert_triggered"]),
         over_budget_alert_triggered=bool(row["over_budget_alert_triggered"]),
     )
@@ -91,8 +110,12 @@ def _budget(row: sqlite3.Row) -> Budget:
 
 def _expense(row: sqlite3.Row) -> Expense:
     return Expense(
-        row["expense_id"], row["owner_id"], Decimal(row["amount"]),
-        date.fromisoformat(row["date"]), row["category"], row["description"],
+        row["expense_id"],
+        row["owner_id"],
+        Decimal(row["amount"]),
+        date.fromisoformat(row["date"]),
+        row["category"],
+        row["description"],
     )
 
 
@@ -190,8 +213,14 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
                    full_name=excluded.full_name, email=excluded.email, phone=excluded.phone,
                    password_hash=excluded.password_hash, password_salt=excluded.password_salt,
                    role=excluded.role, currency=excluded.currency""",
-            user.user_id, user.full_name, user.email, user.phone, password_hash, password_salt,
-            user.role.value if user.role else None, user.currency.value if user.currency else None,
+            user.user_id,
+            user.full_name,
+            user.email,
+            user.phone,
+            password_hash,
+            password_salt,
+            user.role.value if user.role else None,
+            user.currency.value if user.currency else None,
         )
 
     def save_appointment(self, appointment: Appointment) -> None:
@@ -200,8 +229,11 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
                VALUES (?, ?, ?, ?, ?)
                ON CONFLICT(item_id) DO UPDATE SET
                    title=excluded.title, start_time=excluded.start_time, end_time=excluded.end_time""",
-            appointment.item_id, appointment.owner_id, appointment.title,
-            _timestamp(appointment.start_time), _timestamp(appointment.end_time),
+            appointment.item_id,
+            appointment.owner_id,
+            appointment.title,
+            _timestamp(appointment.start_time),
+            _timestamp(appointment.end_time),
         )
 
     def get_appointment(self, item_id: str) -> Optional[Appointment]:
@@ -226,8 +258,11 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
                    ON CONFLICT(item_id) DO UPDATE SET
                        title=excluded.title, start_time=excluded.start_time,
                        end_time=excluded.end_time""",
-                event.item_id, event.owner_id, event.title,
-                _timestamp(event.start_time), _timestamp(event.end_time),
+                event.item_id,
+                event.owner_id,
+                event.title,
+                _timestamp(event.start_time),
+                _timestamp(event.end_time),
             )
             if event.reminder is None:
                 self.delete_reminder_for_event(event.item_id)
@@ -258,8 +293,11 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
                ON CONFLICT(event_id) DO UPDATE SET
                    reminder_id=excluded.reminder_id, option=excluded.option,
                    scheduled_time=excluded.scheduled_time, delivered=excluded.delivered""",
-            reminder.reminder_id, reminder.event_id, reminder.option.value,
-            _timestamp(reminder.scheduled_time), int(reminder.delivered),
+            reminder.reminder_id,
+            reminder.event_id,
+            reminder.option.value,
+            _timestamp(reminder.scheduled_time),
+            int(reminder.delivered),
         )
 
     def delete_reminder_for_event(self, event_id: str) -> None:
@@ -272,8 +310,12 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
                ON CONFLICT(task_id) DO UPDATE SET
                    title=excluded.title, due_date=excluded.due_date,
                    priority=excluded.priority, status=excluded.status""",
-            task.task_id, task.owner_id, task.title, task.due_date.isoformat(),
-            task.priority.value, task.status.value,
+            task.task_id,
+            task.owner_id,
+            task.title,
+            task.due_date.isoformat(),
+            task.priority.value,
+            task.status.value,
         )
 
     def get_task(self, task_id: str) -> Optional[Task]:
@@ -282,7 +324,8 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
 
     def list_tasks_by_owner(self, owner_id: str) -> list[Task]:
         rows = self._rows(
-            "SELECT * FROM tasks WHERE owner_id = ? ORDER BY due_date ASC, task_id", owner_id,
+            "SELECT * FROM tasks WHERE owner_id = ? ORDER BY due_date ASC, task_id",
+            owner_id,
         )
         return [_task(row) for row in rows]
 
@@ -295,8 +338,11 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
                VALUES (?, ?, ?, ?, ?)
                ON CONFLICT(goal_id) DO UPDATE SET
                    title=excluded.title, target_date=excluded.target_date, progress=excluded.progress""",
-            goal.goal_id, goal.owner_id, goal.title,
-            goal.target_date.isoformat() if goal.target_date else None, goal.progress,
+            goal.goal_id,
+            goal.owner_id,
+            goal.title,
+            goal.target_date.isoformat() if goal.target_date else None,
+            goal.progress,
         )
 
     def get_goal(self, goal_id: str) -> Optional[Goal]:
@@ -322,9 +368,14 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
                    category=excluded.category,
                    threshold_alert_triggered=excluded.threshold_alert_triggered,
                    over_budget_alert_triggered=excluded.over_budget_alert_triggered""",
-            budget.budget_id, budget.owner_id, format(budget.amount, "f"),
-            budget.start_date.isoformat(), budget.end_date.isoformat(), budget.threshold_percent,
-            budget.category, int(budget.threshold_alert_triggered),
+            budget.budget_id,
+            budget.owner_id,
+            format(budget.amount, "f"),
+            budget.start_date.isoformat(),
+            budget.end_date.isoformat(),
+            budget.threshold_percent,
+            budget.category,
+            int(budget.threshold_alert_triggered),
             int(budget.over_budget_alert_triggered),
         )
 
@@ -334,7 +385,8 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
 
     def list_budgets_by_owner(self, owner_id: str) -> list[Budget]:
         rows = self._rows(
-            "SELECT * FROM budgets WHERE owner_id = ? ORDER BY start_date ASC, rowid", owner_id,
+            "SELECT * FROM budgets WHERE owner_id = ? ORDER BY start_date ASC, rowid",
+            owner_id,
         )
         return [_budget(row) for row in rows]
 
@@ -348,8 +400,12 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
                ON CONFLICT(expense_id) DO UPDATE SET
                    amount=excluded.amount, date=excluded.date, category=excluded.category,
                    description=excluded.description""",
-            expense.expense_id, expense.owner_id, format(expense.amount, "f"),
-            expense.date.isoformat(), expense.category, expense.description,
+            expense.expense_id,
+            expense.owner_id,
+            format(expense.amount, "f"),
+            expense.date.isoformat(),
+            expense.category,
+            expense.description,
         )
 
     def get_expense(self, expense_id: str) -> Optional[Expense]:
@@ -358,7 +414,8 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
 
     def list_expenses_by_owner(self, owner_id: str) -> list[Expense]:
         rows = self._rows(
-            "SELECT * FROM expenses WHERE owner_id = ? ORDER BY date ASC, rowid", owner_id,
+            "SELECT * FROM expenses WHERE owner_id = ? ORDER BY date ASC, rowid",
+            owner_id,
         )
         return [_expense(row) for row in rows]
 
@@ -369,6 +426,7 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
         row = self._one(
             """SELECT EXISTS(SELECT 1 FROM budgets WHERE owner_id = ?)
                     OR EXISTS(SELECT 1 FROM expenses WHERE owner_id = ?) AS has_records""",
-            owner_id, owner_id,
+            owner_id,
+            owner_id,
         )
         return bool(row["has_records"])

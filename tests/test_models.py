@@ -47,7 +47,16 @@ from security import FastTestHasher, Pbkdf2PasswordHasher
 def test_email_and_password_validation_rules():
     assert validate_email("  Ali@Uni.EDU ") == "ali@uni.edu"
 
-    for bad in ["", "   ", "ali", "ali@uni", "ali@@uni.edu", "ali @uni.edu", "@uni.edu", "ali@.edu"]:
+    for bad in [
+        "",
+        "   ",
+        "ali",
+        "ali@uni",
+        "ali@@uni.edu",
+        "ali @uni.edu",
+        "@uni.edu",
+        "ali@.edu",
+    ]:
         with pytest.raises(ValidationError) as exc_info:
             validate_email(bad)
         assert "email" in exc_info.value.field_errors
@@ -181,7 +190,9 @@ def test_schedule_abstraction_polymorphism_and_appointment_overlap():
 
     # Reversed range errors attach to end_time (AT-09)
     with pytest.raises(ValidationError) as exc_info:
-        Appointment("bad", "u1", "Invalid", datetime(2026, 12, 16, 12, 0), datetime(2026, 12, 16, 11, 0))
+        Appointment(
+            "bad", "u1", "Invalid", datetime(2026, 12, 16, 12, 0), datetime(2026, 12, 16, 11, 0)
+        )
     assert "end_time" in exc_info.value.field_errors
 
     # Polymorphic 7-day window check (A10 excludes already-started items)
@@ -342,7 +353,10 @@ def test_budget_overlap_and_exact_alert_transitions():
         Expense("x2", "u1", "300", date(2026, 11, 30), "food"),
     ]
     alerts = b_food.evaluate_alerts(expenses)
-    assert [a.alert_type for a in alerts] == [BudgetAlertType.THRESHOLD, BudgetAlertType.OVER_BUDGET]
+    assert [a.alert_type for a in alerts] == [
+        BudgetAlertType.THRESHOLD,
+        BudgetAlertType.OVER_BUDGET,
+    ]
     assert b_food.calculate_total(expenses) == Decimal("1050")
     assert b_food.get_remaining(expenses) == Decimal("-50")  # AT-38
 
@@ -470,7 +484,9 @@ def test_schema_sql_cascade_and_decimal_storage():
             "VALUES (?, ?, ?, ?, ?, ?)",
             ("x1", "u1", format(amount, "f"), "2026-12-16", "Food", ""),
         )
-        stored_amt = conn.execute("SELECT amount FROM expenses WHERE expense_id = ?", ("x1",)).fetchone()[0]
+        stored_amt = conn.execute(
+            "SELECT amount FROM expenses WHERE expense_id = ?", ("x1",)
+        ).fetchone()[0]
         assert parse_money(stored_amt) == Decimal("1000")
     finally:
         conn.close()

@@ -16,7 +16,9 @@ from views.web_app import (
 dashboard_bp = Blueprint("dashboard", __name__)
 
 
-def _parse_required_date(raw: str, field: str, label: str, errors: dict[str, str]) -> Optional[date]:
+def _parse_required_date(
+    raw: str, field: str, label: str, errors: dict[str, str]
+) -> Optional[date]:
     if not raw or not raw.strip():
         errors[field] = f"{label} is required."
         return None

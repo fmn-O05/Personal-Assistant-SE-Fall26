@@ -102,7 +102,9 @@ def index():
                 "title": ev.title,
                 "start_time": ev.start_time.strftime("%Y-%m-%dT%H:%M"),
                 "end_time": ev.end_time.strftime("%Y-%m-%dT%H:%M") if ev.end_time else "",
-                "reminder_option": ev.reminder.option.value if ev.reminder else ReminderOption.NONE.value,
+                "reminder_option": (
+                    ev.reminder.option.value if ev.reminder else ReminderOption.NONE.value
+                ),
             }
     except (NotFoundError, AuthorizationError):
         flash("Access denied.", "error")
@@ -247,7 +249,9 @@ def add_event():
             )
         return redirect(url_for("schedule.index"))
     except ValidationError as exc:
-        return _render_schedule(event_errors=exc.field_errors, event_form=form_data, status_code=422)
+        return _render_schedule(
+            event_errors=exc.field_errors, event_form=form_data, status_code=422
+        )
 
 
 @schedule_bp.post("/events/<item_id>/edit")
@@ -291,7 +295,10 @@ def edit_event(item_id: str):
         return redirect(url_for("schedule.index"))
     except ValidationError as exc:
         return _render_schedule(
-            event_errors=exc.field_errors, event_form=form_data, event_edit_id=item_id, status_code=422
+            event_errors=exc.field_errors,
+            event_form=form_data,
+            event_edit_id=item_id,
+            status_code=422,
         )
 
 
