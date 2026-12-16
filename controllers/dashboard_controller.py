@@ -94,7 +94,9 @@ class DashboardController(BaseController):
             [
                 appt
                 for appt in appointments
-                if summary.activity_start_date <= appt.start_time.date() <= summary.activity_end_date
+                if summary.activity_start_date
+                <= appt.start_time.date()
+                <= summary.activity_end_date
             ],
             key=lambda item: item.start_time,
         )
@@ -136,7 +138,10 @@ class DashboardController(BaseController):
 
         for exp in sorted(all_expenses, key=lambda item: item.date):
             if not summary.financial_all_dates:
-                if summary.financial_start_date is not None and exp.date < summary.financial_start_date:
+                if (
+                    summary.financial_start_date is not None
+                    and exp.date < summary.financial_start_date
+                ):
                     continue
                 if summary.financial_end_date is not None and exp.date > summary.financial_end_date:
                     continue

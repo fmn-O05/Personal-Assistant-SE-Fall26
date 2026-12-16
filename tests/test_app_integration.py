@@ -70,7 +70,12 @@ def test_build_app_end_to_end_and_persistence(tmp_path):
         prof_token = _csrf(client.get("/profile").data)
         resp = client.post(
             "/profile",
-            data={"_csrf": prof_token, "full_name": "Ali Hassan", "role": "Student", "phone": "01012345678"},
+            data={
+                "_csrf": prof_token,
+                "full_name": "Ali Hassan",
+                "role": "Student",
+                "phone": "01012345678",
+            },
         )
         assert resp.status_code == 303
         resp = client.post(
@@ -82,18 +87,29 @@ def test_build_app_end_to_end_and_persistence(tmp_path):
         prod_token = _csrf(client.get("/productivity").data)
         resp = client.post(
             "/tasks/add",
-            data={"_csrf": prod_token, "title": "Submit Report", "due_date": today.isoformat(), "priority": "High"},
+            data={
+                "_csrf": prod_token,
+                "title": "Submit Report",
+                "due_date": today.isoformat(),
+                "priority": "High",
+            },
         )
         assert resp.status_code == 303
         task = store.list_tasks_by_owner(ali.user_id)[0]
 
         resp = client.post(
             "/goals/add",
-            data={"_csrf": prod_token, "title": "Read 5 Books", "target_date": month_end.isoformat()},
+            data={
+                "_csrf": prod_token,
+                "title": "Read 5 Books",
+                "target_date": month_end.isoformat(),
+            },
         )
         assert resp.status_code == 303
         goal = store.list_goals_by_owner(ali.user_id)[0]
-        resp = client.post(f"/goals/{goal.goal_id}/progress", data={"_csrf": prod_token, "progress": "60"})
+        resp = client.post(
+            f"/goals/{goal.goal_id}/progress", data={"_csrf": prod_token, "progress": "60"}
+        )
         assert resp.status_code == 303
 
         start_a = datetime.now().replace(second=0, microsecond=0) + timedelta(minutes=20)
@@ -219,7 +235,12 @@ def test_build_app_end_to_end_and_persistence(tmp_path):
         bob_reg = _csrf(bob_client.get("/register").data)
         bob_client.post(
             "/register",
-            data={"_csrf": bob_reg, "full_name": "Bob", "email": "bob@uni.edu", "password": "Password@1"},
+            data={
+                "_csrf": bob_reg,
+                "full_name": "Bob",
+                "email": "bob@uni.edu",
+                "password": "Password@1",
+            },
         )
         bob_login = _csrf(bob_client.get("/login").data)
         bob_client.post(
@@ -230,9 +251,20 @@ def test_build_app_end_to_end_and_persistence(tmp_path):
         bob_fin = _csrf(bob_client.get("/finance?form=expense").data, field="csrf_token")
         budget_id = store.list_budgets_by_owner(ali.user_id)[0].budget_id
 
-        assert bob_client.post(f"/tasks/{task.task_id}/delete", data={"_csrf": bob_prod}).status_code == 403
-        assert bob_client.post(f"/goals/{goal.goal_id}/delete", data={"_csrf": bob_prod}).status_code == 403
-        assert bob_client.post(f"/budgets/{budget_id}/delete", data={"csrf_token": bob_fin}).status_code == 403
+        assert (
+            bob_client.post(f"/tasks/{task.task_id}/delete", data={"_csrf": bob_prod}).status_code
+            == 403
+        )
+        assert (
+            bob_client.post(f"/goals/{goal.goal_id}/delete", data={"_csrf": bob_prod}).status_code
+            == 403
+        )
+        assert (
+            bob_client.post(
+                f"/budgets/{budget_id}/delete", data={"csrf_token": bob_fin}
+            ).status_code
+            == 403
+        )
 
         logout_token = _csrf(client.get("/dashboard").data)
         resp = client.post("/logout", data={"_csrf": logout_token})
@@ -251,7 +283,9 @@ def test_build_app_end_to_end_and_persistence(tmp_path):
         assert len(reopened_store.list_events_by_owner(reloaded.user_id)) == 1
         saved_budget = reopened_store.list_budgets_by_owner(reloaded.user_id)[0]
         assert saved_budget.threshold_alert_triggered and saved_budget.over_budget_alert_triggered
-        assert sum(x.amount for x in reopened_store.list_expenses_by_owner(reloaded.user_id)) == Decimal("1050")
+        assert sum(
+            x.amount for x in reopened_store.list_expenses_by_owner(reloaded.user_id)
+        ) == Decimal("1050")
     finally:
         reopened_store.close()
         del reopened_app
@@ -290,7 +324,9 @@ def test_account_and_productivity(tmp_path):
         post("/profile", full_name="Ali", phone="0123")
         post("/profile", full_name="Ali Hassan", role="Student", phone="")
         user = store.get_by_id(user.user_id)
-        assert user.phone is None and user.full_name == "Ali Hassan" and user.role.value == "Student"
+        assert (
+            user.phone is None and user.full_name == "Ali Hassan" and user.role.value == "Student"
+        )
         store.save_expense(Expense("ex", user.user_id, 50, services["clock"].today(), "Food"))
         assert "currency-error" in post("/profile/currency", currency="USD")
         assert store.get_by_id(user.user_id).currency.value == "EGP"
@@ -304,15 +340,28 @@ def test_account_and_productivity(tmp_path):
         html = post("/tasks/add", title="", due_date="bad", priority="bad")
         assert html.count('aria-invalid="true"') == 3
         html = post("/tasks/add", title="Submit Report", due_date="2026-12-05", priority="High")
-        assert all(text in html for text in ("Submit Report", "2026-12-05", "High priority", "To do"))
+        assert all(
+            text in html for text in ("Submit Report", "2026-12-05", "High priority", "To do")
+        )
         key = store.list_tasks_by_owner(user.user_id)[0].task_id
         path = "/tasks/" + key
-        for status in ("In progress", "Done", "To do", "Done", "In progress", "To do", "In progress"):
+        for status in (
+            "In progress",
+            "Done",
+            "To do",
+            "Done",
+            "In progress",
+            "To do",
+            "In progress",
+        ):
             post(path + "/status", status=status)
             assert store.get_task(key).status.value == status
         for priority in ("Medium", "High"):
             post(path + "/edit", title="Revised", priority=priority, due_date="2026-12-05")
-            assert store.get_task(key).status.value == "In progress" and store.get_task(key).priority.value == priority
+            assert (
+                store.get_task(key).status.value == "In progress"
+                and store.get_task(key).priority.value == priority
+            )
         html = post("/goals/add", title="Read 5 Books", target_date="")
         assert "0% complete" in html and "Read 5 Books" in html
         goal_id = store.list_goals_by_owner(user.user_id)[0].goal_id
@@ -353,8 +402,14 @@ def test_schedule_and_summaries(tmp_path):
             store.save_task(Task(str(d), uid, f"Assignment {d}", date(2026, 12, d), "High"))
         store.save_goal(Goal("a", uid, "Reading", progress=50))
         store.save_goal(Goal("b", uid, "Running", progress=100))
-        for key, month, amount, category in [("a", 11, "12.25", "FOOD"), ("b", 12, "7.75", "Food"), ("c", 12, "100", "Rent")]:
-            store.save_expense(Expense(key, uid, amount, date(2026, month, 1), category, today=clock.today()))
+        for key, month, amount, category in [
+            ("a", 11, "12.25", "FOOD"),
+            ("b", 12, "7.75", "Food"),
+            ("c", 12, "100", "Rent"),
+        ]:
+            store.save_expense(
+                Expense(key, uid, amount, date(2026, month, 1), category, today=clock.today())
+            )
 
         def post(path, status=200, **data):
             with client.session_transaction() as s:
@@ -369,15 +424,28 @@ def test_schedule_and_summaries(tmp_path):
 
         assert "Dashboard" in login()
         assert client.get("/productivity").status_code == 200
-        post("/appointments/add", title="Lab", start_time="2026-12-02T10:00", end_time="2026-12-02T11:00")
-        post("/appointments/add", 422, title="Bad", start_time="2026-12-02T12:00", end_time="2026-12-02T11:00")
+        post(
+            "/appointments/add",
+            title="Lab",
+            start_time="2026-12-02T10:00",
+            end_time="2026-12-02T11:00",
+        )
+        post(
+            "/appointments/add",
+            422,
+            title="Bad",
+            start_time="2026-12-02T12:00",
+            end_time="2026-12-02T11:00",
+        )
         clash = dict(title="Study", start_time="2026-12-02T10:30", end_time="2026-12-02T11:30")
         assert "Conflict" in post("/appointments/add", 409, **clash)
         post("/appointments/add", action="cancel", **clash)
         assert len(store.list_appointments_by_owner(uid)) == 1
         post("/appointments/add", action="confirm", **clash)
         assert len(store.list_appointments_by_owner(uid)) == 2
-        assert "Reminder:" in post("/events/add", title="Talk", start_time="2026-12-01T15:00", reminder_option="1 hour")
+        assert "Reminder:" in post(
+            "/events/add", title="Talk", start_time="2026-12-01T15:00", reminder_option="1 hour"
+        )
         assert client.get("/api/reminders/due").json["reminders"] == []
         post("/events/add", title="Next", start_time="2026-12-01T16:00", reminder_option="1 hour")
         post("/logout")
@@ -385,15 +453,28 @@ def test_schedule_and_summaries(tmp_path):
         assert "Reminder:" in login()
         post("/logout")
         assert "Reminder:" not in login()
-        html = post("/summaries/activity", activity_start_date="2026-12-01", activity_end_date="2026-12-07")
+        html = post(
+            "/summaries/activity", activity_start_date="2026-12-01", activity_end_date="2026-12-07"
+        )
         activity = html.split('id="activity-summary"')[1].split("</article>")[0]
-        assert all(x in activity for x in ["Assignment 1", "Assignment 7", "Lab", "Talk", "Tasks (2)"])
+        assert all(
+            x in activity for x in ["Assignment 1", "Assignment 7", "Lab", "Talk", "Tasks (2)"]
+        )
         assert "Assignment 8" not in activity
-        html = post("/summaries/activity", 422, activity_start_date="2026-12-10", activity_end_date="2026-12-05")
+        html = post(
+            "/summaries/activity",
+            422,
+            activity_start_date="2026-12-10",
+            activity_end_date="2026-12-05",
+        )
         assert "Tasks (2)" in html and 'value="2026-12-07"' in html
         html = post("/summaries/financial", financial_all_dates="1", financial_category=" food ")
         assert "<strong>Total:</strong> 20.00" in html
-        for choice, expected in [("Active", (True, False)), ("All", (True, True)), ("Completed", (False, True))]:
+        for choice, expected in [
+            ("Active", (True, False)),
+            ("All", (True, True)),
+            ("Completed", (False, True)),
+        ]:
             html = post("/summaries/goals", goal_filter=choice).split('id="goal-summary"')[1]
             assert ("Reading" in html, "Running" in html) == expected
         html = post("/summaries/financial", action="clear")
@@ -429,11 +510,23 @@ def test_finance_and_closed_database_restore(tmp_path):
         submit("/profile/currency", currency="EGP")
         submit("/tasks/add", title="Study", due_date="2026-12-01", priority="High")
         submit("/goals/add", title="Read")
-        submit("/appointments/add", title="Lab", start_time="2026-12-02T10:00", end_time="2026-12-02T11:00")
+        submit(
+            "/appointments/add",
+            title="Lab",
+            start_time="2026-12-02T10:00",
+            end_time="2026-12-02T11:00",
+        )
         for title, hour in [("Delivered", 15), ("Overdue", 16)]:
-            submit("/events/add", title=title, start_time=f"2026-12-01T{hour}:00", reminder_option="1 hour")
+            submit(
+                "/events/add",
+                title=title,
+                start_time=f"2026-12-01T{hour}:00",
+                reminder_option="1 hour",
+            )
         client.get("/finance")
-        budget = dict(amount="1000", start_date="2026-11-01", end_date="2026-11-30", threshold_percent="80")
+        budget = dict(
+            amount="1000", start_date="2026-11-01", end_date="2026-11-30", threshold_percent="80"
+        )
         submit("/budgets/add", category="", **budget)
         html = submit("/budgets/add", category="Food", **budget)
         assert "Food" in html and "80%" in html and "2026-11-30" in html

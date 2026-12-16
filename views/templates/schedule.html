@@ -1,182 +1,198 @@
 {% extends "base.html" %}
 {% block title %}Schedule{% endblock %}
-
 {% block content %}
-<p class="eyebrow">Calendar</p>
-<h1>Schedule</h1>
-
-<div class="columns">
-  <section class="panel" id="appointments-section">
-    <h2>{{ "Edit Appointment" if appt_edit_id else "New Appointment" }}</h2>
-
-    {% if appt_conflicts %}
-    <div class="banner warning" role="alert">
-      <strong>Schedule Conflict Detected:</strong>
-      <p>This appointment overlaps with existing appointment(s):</p>
-      <ul>
-        {% for c in appt_conflicts %}
-        <li>
-          <strong>{{ c.title }}</strong>
-          ({{ c.start_time.strftime("%Y-%m-%d %H:%M") }} - {{ c.end_time.strftime("%Y-%m-%d %H:%M") }})
-        </li>
-        {% endfor %}
-      </ul>
-      <p>Do you want to save anyway or cancel?</p>
+    <p class="eyebrow">Calendar</p>
+    <h1>Schedule</h1>
+    <div class="columns">
+        <section class="panel" id="appointments-section">
+            <h2>{{ "Edit Appointment" if appt_edit_id else "New Appointment" }}</h2>
+            {% if appt_conflicts %}
+                <div class="banner warning" role="alert">
+                    <strong>Schedule Conflict Detected:</strong>
+                    <p>This appointment overlaps with existing appointment(s):</p>
+                    <ul>
+                        {% for c in appt_conflicts %}
+                            <li>
+                                <strong>{{ c.title }}</strong>
+                                ({{ c.start_time.strftime("%Y-%m-%d %H:%M") }} - {{ c.end_time.strftime("%Y-%m-%d %H:%M") }})
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <p>Do you want to save anyway or cancel?</p>
+                </div>
+            {% endif %}
+            <form method="post"
+                action="{{ url_for('schedule.edit_appointment', item_id=appt_edit_id)
+                    if appt_edit_id else url_for('schedule.add_appointment') }}"
+                novalidate>
+                <div class="field">
+                    <label for="appt-title">Title *</label>
+                    <input id="appt-title"
+                        name="title"
+                        type="text"
+                        value="{{ appt_form.get('title', '') }}"
+                        required>
+                    {% if appt_errors.get('title') %}
+                        <span class="field-error" role="alert">{{ appt_errors['title'] }}</span>
+                    {% endif %}
+                </div>
+                <div class="field">
+                    <label for="appt-start">Start Time *</label>
+                    <input id="appt-start"
+                        name="start_time"
+                        type="datetime-local"
+                        value="{{ appt_form.get('start_time', '') }}"
+                        required>
+                    {% if appt_errors.get('start_time') %}
+                        <span class="field-error" role="alert">{{ appt_errors['start_time'] }}</span>
+                    {% endif %}
+                </div>
+                <div class="field">
+                    <label for="appt-end">End Time *</label>
+                    <input id="appt-end"
+                        name="end_time"
+                        type="datetime-local"
+                        value="{{ appt_form.get('end_time', '') }}"
+                        required>
+                    {% if appt_errors.get('end_time') %}
+                        <span class="field-error" role="alert">{{ appt_errors['end_time'] }}</span>
+                    {% endif %}
+                </div>
+                <div class="inline">
+                    {% if appt_conflicts %}
+                        <button type="submit"
+                                name="action"
+                                value="confirm">Confirm &amp; Save Anyway</button>
+                        <button type="submit" name="action" value="cancel" class="quiet">Cancel</button>
+                    {% else %}
+                        <button type="submit" name="action" value="save">
+                            {{ "Update Appointment" if appt_edit_id else "Add Appointment" }}
+                        </button>
+                        {% if appt_edit_id %}
+                            <a href="{{ url_for('schedule.index') }}" class="quiet">Cancel Edit</a>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </form>
+            <h3>Your Appointments <span class="count">{{ appointments|length }}</span></h3>
+            <div class="stack">
+                {% for appt in appointments %}
+                    <article class="panel">
+                        <div class="row">
+                            <strong>{{ appt.title }}</strong>
+                            <span>{{ appt.start_time.strftime("%Y-%m-%d %H:%M") }} - {{ appt.end_time.strftime("%Y-%m-%d %H:%M") }}</span>
+                        </div>
+                        <div class="inline">
+                            <a href="{{ url_for('schedule.index', edit_appointment=appt.item_id) }}"
+                                class="quiet">Edit</a>
+                            <form method="post"
+                                action="{{ url_for('schedule.delete_appointment', item_id=appt.item_id) }}">
+                                <button type="submit" class="danger">Delete</button>
+                            </form>
+                        </div>
+                    </article>
+                {% else %}
+                    <div class="panel empty">
+                        <p>No appointments scheduled yet.</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+        <section class="panel" id="events-section">
+            <h2>{{ "Edit Event" if event_edit_id else "New Event" }}</h2>
+            <form method="post"
+                action="{{ url_for('schedule.edit_event', item_id=event_edit_id)
+                    if event_edit_id else url_for('schedule.add_event') }}"
+                novalidate>
+                <div class="field">
+                    <label for="event-title">Title *</label>
+                    <input id="event-title"
+                        name="title"
+                        type="text"
+                        value="{{ event_form.get('title', '') }}"
+                        required>
+                    {% if event_errors.get('title') %}
+                        <span class="field-error" role="alert">{{ event_errors['title'] }}</span>
+                    {% endif %}
+                </div>
+                <div class="field">
+                    <label for="event-start">Start Time *</label>
+                    <input id="event-start"
+                        name="start_time"
+                        type="datetime-local"
+                        value="{{ event_form.get('start_time', '') }}"
+                        required>
+                    {% if event_errors.get('start_time') %}
+                        <span class="field-error" role="alert">{{ event_errors['start_time'] }}</span>
+                    {% endif %}
+                </div>
+                <div class="field">
+                    <label for="event-end">End Time (Optional)</label>
+                    <input id="event-end"
+                        name="end_time"
+                        type="datetime-local"
+                        value="{{ event_form.get('end_time', '') }}">
+                    {% if event_errors.get('end_time') %}
+                        <span class="field-error" role="alert">{{ event_errors['end_time'] }}</span>
+                    {% endif %}
+                </div>
+                <div class="field">
+                    <label for="event-reminder">Reminder</label>
+                    {% set selected_opt = event_form.get('reminder_option', 'none') %}
+                    <select id="event-reminder" name="reminder_option">
+                        {% for opt in reminder_options %}
+                            <option value="{{ opt }}" {% if selected_opt == opt %}selected{% endif %}>
+                                {{ "No reminder" if opt == "none" else opt ~ " before" }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    {% if event_errors.get('option') %}
+                        <span class="field-error" role="alert">{{ event_errors['option'] }}</span>
+                    {% endif %}
+                </div>
+                <div class="inline">
+                    <button type="submit">
+                        {{ "Update Event" if event_edit_id else "Add Event" }}
+                    </button>
+                    {% if event_edit_id %}
+                        <a href="{{ url_for('schedule.index') }}" class="quiet">Cancel Edit</a>
+                    {% endif %}
+                </div>
+            </form>
+            <h3>Your Events <span class="count">{{ events|length }}</span></h3>
+            <div class="stack">
+                {% for ev in events %}
+                    <article class="panel">
+                        <div class="row">
+                            <strong>{{ ev.title }}</strong>
+                            <span>
+                                {{ ev.start_time.strftime("%Y-%m-%d %H:%M") }}
+                                {% if ev.end_time %} - {{ ev.end_time.strftime("%Y-%m-%d %H:%M") }}{% endif %}
+                            </span>
+                        </div>
+                        <p>
+                            Reminder:
+                            {% if ev.reminder %}
+                                {{ ev.reminder.option.value }} before ({{ "Delivered" if ev.reminder.delivered else "Scheduled" }})
+                            {% else %}
+                                None
+                            {% endif %}
+                        </p>
+                        <div class="inline">
+                            <a href="{{ url_for('schedule.index', edit_event=ev.item_id) }}"
+                                class="quiet">Edit</a>
+                            <form method="post"
+                                action="{{ url_for('schedule.delete_event', item_id=ev.item_id) }}">
+                                <button type="submit" class="danger">Delete</button>
+                            </form>
+                        </div>
+                    </article>
+                {% else %}
+                    <div class="panel empty">
+                        <p>No events scheduled yet.</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
     </div>
-    {% endif %}
-
-    <form
-      method="post"
-      action="{{ url_for('schedule.edit_appointment', item_id=appt_edit_id) if appt_edit_id else url_for('schedule.add_appointment') }}"
-      novalidate
-    >
-      <div class="field">
-        <label for="appt-title">Title *</label>
-        <input id="appt-title" name="title" type="text" value="{{ appt_form.get('title', '') }}" required>
-        {% if appt_errors.get('title') %}
-        <span class="field-error" role="alert">{{ appt_errors['title'] }}</span>
-        {% endif %}
-      </div>
-
-      <div class="field">
-        <label for="appt-start">Start Time *</label>
-        <input id="appt-start" name="start_time" type="datetime-local" value="{{ appt_form.get('start_time', '') }}" required>
-        {% if appt_errors.get('start_time') %}
-        <span class="field-error" role="alert">{{ appt_errors['start_time'] }}</span>
-        {% endif %}
-      </div>
-
-      <div class="field">
-        <label for="appt-end">End Time *</label>
-        <input id="appt-end" name="end_time" type="datetime-local" value="{{ appt_form.get('end_time', '') }}" required>
-        {% if appt_errors.get('end_time') %}
-        <span class="field-error" role="alert">{{ appt_errors['end_time'] }}</span>
-        {% endif %}
-      </div>
-
-      <div class="inline">
-        {% if appt_conflicts %}
-        <button type="submit" name="action" value="confirm">Confirm &amp; Save Anyway</button>
-        <button type="submit" name="action" value="cancel" class="quiet">Cancel</button>
-        {% else %}
-        <button type="submit" name="action" value="save">
-          {{ "Update Appointment" if appt_edit_id else "Add Appointment" }}
-        </button>
-        {% if appt_edit_id %}
-        <a href="{{ url_for('schedule.index') }}" class="quiet">Cancel Edit</a>
-        {% endif %}
-        {% endif %}
-      </div>
-    </form>
-
-    <h3>Your Appointments <span class="count">{{ appointments|length }}</span></h3>
-    <div class="stack">
-      {% for appt in appointments %}
-      <article class="panel">
-        <div class="row">
-          <strong>{{ appt.title }}</strong>
-          <span>{{ appt.start_time.strftime("%Y-%m-%d %H:%M") }} - {{ appt.end_time.strftime("%Y-%m-%d %H:%M") }}</span>
-        </div>
-        <div class="inline">
-          <a href="{{ url_for('schedule.index', edit_appointment=appt.item_id) }}" class="quiet">Edit</a>
-          <form method="post" action="{{ url_for('schedule.delete_appointment', item_id=appt.item_id) }}">
-            <button type="submit" class="danger">Delete</button>
-          </form>
-        </div>
-      </article>
-      {% else %}
-      <div class="panel empty"><p>No appointments scheduled yet.</p></div>
-      {% endfor %}
-    </div>
-  </section>
-
-  <section class="panel" id="events-section">
-    <h2>{{ "Edit Event" if event_edit_id else "New Event" }}</h2>
-
-    <form
-      method="post"
-      action="{{ url_for('schedule.edit_event', item_id=event_edit_id) if event_edit_id else url_for('schedule.add_event') }}"
-      novalidate
-    >
-      <div class="field">
-        <label for="event-title">Title *</label>
-        <input id="event-title" name="title" type="text" value="{{ event_form.get('title', '') }}" required>
-        {% if event_errors.get('title') %}
-        <span class="field-error" role="alert">{{ event_errors['title'] }}</span>
-        {% endif %}
-      </div>
-
-      <div class="field">
-        <label for="event-start">Start Time *</label>
-        <input id="event-start" name="start_time" type="datetime-local" value="{{ event_form.get('start_time', '') }}" required>
-        {% if event_errors.get('start_time') %}
-        <span class="field-error" role="alert">{{ event_errors['start_time'] }}</span>
-        {% endif %}
-      </div>
-
-      <div class="field">
-        <label for="event-end">End Time (Optional)</label>
-        <input id="event-end" name="end_time" type="datetime-local" value="{{ event_form.get('end_time', '') }}">
-        {% if event_errors.get('end_time') %}
-        <span class="field-error" role="alert">{{ event_errors['end_time'] }}</span>
-        {% endif %}
-      </div>
-
-      <div class="field">
-        <label for="event-reminder">Reminder</label>
-        {% set selected_opt = event_form.get('reminder_option', 'none') %}
-        <select id="event-reminder" name="reminder_option">
-          {% for opt in reminder_options %}
-          <option value="{{ opt }}" {% if selected_opt == opt %}selected{% endif %}>
-            {{ "No reminder" if opt == "none" else opt ~ " before" }}
-          </option>
-          {% endfor %}
-        </select>
-        {% if event_errors.get('option') %}
-        <span class="field-error" role="alert">{{ event_errors['option'] }}</span>
-        {% endif %}
-      </div>
-
-      <div class="inline">
-        <button type="submit">
-          {{ "Update Event" if event_edit_id else "Add Event" }}
-        </button>
-        {% if event_edit_id %}
-        <a href="{{ url_for('schedule.index') }}" class="quiet">Cancel Edit</a>
-        {% endif %}
-      </div>
-    </form>
-
-    <h3>Your Events <span class="count">{{ events|length }}</span></h3>
-    <div class="stack">
-      {% for ev in events %}
-      <article class="panel">
-        <div class="row">
-          <strong>{{ ev.title }}</strong>
-          <span>
-            {{ ev.start_time.strftime("%Y-%m-%d %H:%M") }}
-            {% if ev.end_time %} - {{ ev.end_time.strftime("%Y-%m-%d %H:%M") }}{% endif %}
-          </span>
-        </div>
-        <p>
-          Reminder:
-          {% if ev.reminder %}
-            {{ ev.reminder.option.value }} before ({{ "Delivered" if ev.reminder.delivered else "Scheduled" }})
-          {% else %}
-            None
-          {% endif %}
-        </p>
-        <div class="inline">
-          <a href="{{ url_for('schedule.index', edit_event=ev.item_id) }}" class="quiet">Edit</a>
-          <form method="post" action="{{ url_for('schedule.delete_event', item_id=ev.item_id) }}">
-            <button type="submit" class="danger">Delete</button>
-          </form>
-        </div>
-      </article>
-      {% else %}
-      <div class="panel empty"><p>No events scheduled yet.</p></div>
-      {% endfor %}
-    </div>
-  </section>
-</div>
 {% endblock %}

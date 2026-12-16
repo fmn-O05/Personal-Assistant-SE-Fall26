@@ -52,7 +52,9 @@ def validate_password_strength(password: str, field: str = "password") -> None:
     has_special = any(ch in _SPECIAL_CHARS for ch in password)
     if not (has_upper and has_digit and has_special):
         raise ValidationError(
-            {field: "Password must include an uppercase letter (A-Z), a digit (0-9), and one of !@#$%^&*."}
+            {
+                field: "Password must include an uppercase letter (A-Z), a digit (0-9), and one of !@#$%^&*."
+            }
         )
 
 

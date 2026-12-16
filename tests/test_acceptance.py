@@ -165,7 +165,12 @@ def test_at08_other_user_cannot_change_records(store, work, finance, owner):
 
 
 def test_active_session_precedes_lookup_and_missing_records_fail(owner, work, finance):
-    for operation in (work.delete_goal, work.delete_task, finance.delete_expense, finance.delete_budget):
+    for operation in (
+        work.delete_goal,
+        work.delete_task,
+        finance.delete_expense,
+        finance.delete_budget,
+    ):
         with pytest.raises(NotFoundError, match="Record not found"):
             operation(owner, "missing")
         with pytest.raises(AuthorizationError, match="sign in"):
@@ -353,7 +358,9 @@ def test_nfr04_1_reopen_database(tmp_path, clock):
         goal = work.add_goal(owner, "Read")
         budget, _ = finance.add_budget(owner, 1000, FIRST, LAST, 80)
         expense, _ = finance.add_expense(owner, "1000.01", TODAY, "Food")
-        store.save_appointment(Appointment("a1", owner.user_id, "Demo", NOW, NOW + timedelta(hours=1)))
+        store.save_appointment(
+            Appointment("a1", owner.user_id, "Demo", NOW, NOW + timedelta(hours=1))
+        )
         event = Event("e1", owner.user_id, "Meeting", NOW)
         event.set_reminder("1 hour").mark_delivered()
         store.save_event(event)
@@ -447,7 +454,12 @@ def test_at26_at27_at28_immediate_reminder_and_title_edit(events, owner, store):
     item, due = events.add_event(owner, "Soon", start, reminder_option="1 hour")
     assert due.item_id == item.item_id and store.get_event(item.item_id).reminder.delivered
     edited, duplicate = events.edit_event(
-        owner, item.item_id, "Updated", start, start + timedelta(hours=1), "1 hour",
+        owner,
+        item.item_id,
+        "Updated",
+        start,
+        start + timedelta(hours=1),
+        "1 hour",
     )
     assert duplicate is None and edited.reminder.delivered
     events.delete_event(owner, item.item_id)
@@ -465,7 +477,9 @@ def test_at28_at29_due_after_clock_advance_not_repeated_on_new_session(events, o
     assert events.check_due_reminders(other_session) == []
 
 
-def test_at41_at42_activity_range_and_exact_financial_filters(dashboard, owner, store, work, finance):
+def test_at41_at42_activity_range_and_exact_financial_filters(
+    dashboard, owner, store, work, finance
+):
     summary = DashboardSummary(owner.user_id, TODAY)
     summary.set_activity_filter(FIRST, TODAY)
     with pytest.raises(ValidationError):

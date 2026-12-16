@@ -12,7 +12,9 @@ from models import Budget, BudgetAlert, Expense, NotFoundError, Session, Validat
 
 
 class FinanceController(BaseController):
-    def __init__(self, finance_repo: FinanceRepository, user_repo: UserRepository, clock: Clock) -> None:
+    def __init__(
+        self, finance_repo: FinanceRepository, user_repo: UserRepository, clock: Clock
+    ) -> None:
         self._finance_repo = finance_repo
         self._user_repo = user_repo
         self._clock = clock
@@ -47,19 +49,23 @@ class FinanceController(BaseController):
         expenses = self._finance_repo.list_expenses_by_owner(session.user_id)
         result = []
         for budget in budgets:
-            result.append({
-                "budget": budget,
-                "total_spent": budget.calculate_total(expenses),
-                "remaining": budget.get_remaining(expenses),
-            })
+            result.append(
+                {
+                    "budget": budget,
+                    "total_spent": budget.calculate_total(expenses),
+                    "remaining": budget.get_remaining(expenses),
+                }
+            )
         return result
 
     def _save_budget(self, budget: Budget) -> tuple[Budget, list[BudgetAlert]]:
         for other in self._finance_repo.list_budgets_by_owner(budget.owner_id):
             if budget.overlaps_with(other):
-                raise ValidationError({
-                    "category": "Overlapping budget already exists for this category and date range."
-                })
+                raise ValidationError(
+                    {
+                        "category": "Overlapping budget already exists for this category and date range."
+                    }
+                )
 
         expenses = self._finance_repo.list_expenses_by_owner(budget.owner_id)
         alerts = budget.evaluate_alerts(expenses)
@@ -67,19 +73,37 @@ class FinanceController(BaseController):
         return budget, alerts
 
     def add_budget(
-        self, session: Optional[Session], amount: str | int | Decimal, start_date: date,
-        end_date: date, threshold_percent: int, category: Optional[str] = "",
+        self,
+        session: Optional[Session],
+        amount: str | int | Decimal,
+        start_date: date,
+        end_date: date,
+        threshold_percent: int,
+        category: Optional[str] = "",
     ) -> tuple[Budget, list[BudgetAlert]]:
         session = self.require_active_session(session)
         with self._transaction():
             self._check_currency(session.user_id)
-            budget = Budget(uuid.uuid4().hex, session.user_id, amount, start_date,
-                            end_date, threshold_percent, category)
+            budget = Budget(
+                uuid.uuid4().hex,
+                session.user_id,
+                amount,
+                start_date,
+                end_date,
+                threshold_percent,
+                category,
+            )
             return self._save_budget(budget)
 
     def edit_budget(
-        self, session: Optional[Session], budget_id: str, amount: str | int | Decimal,
-        start_date: date, end_date: date, threshold_percent: int, category: Optional[str] = "",
+        self,
+        session: Optional[Session],
+        budget_id: str,
+        amount: str | int | Decimal,
+        start_date: date,
+        end_date: date,
+        threshold_percent: int,
+        category: Optional[str] = "",
     ) -> tuple[Budget, list[BudgetAlert]]:
         session = self.require_active_session(session)
         with self._transaction():
@@ -108,26 +132,44 @@ class FinanceController(BaseController):
         return alerts
 
     def add_expense(
-        self, session: Optional[Session], amount: str | int | Decimal, expense_date: date,
-        category: str, description: Optional[str] = "",
+        self,
+        session: Optional[Session],
+        amount: str | int | Decimal,
+        expense_date: date,
+        category: str,
+        description: Optional[str] = "",
     ) -> tuple[Expense, list[BudgetAlert]]:
         session = self.require_active_session(session)
         with self._transaction():
             self._check_currency(session.user_id)
-            expense = Expense(uuid.uuid4().hex, session.user_id, amount, expense_date,
-                              category, description, today=self._clock.today())
+            expense = Expense(
+                uuid.uuid4().hex,
+                session.user_id,
+                amount,
+                expense_date,
+                category,
+                description,
+                today=self._clock.today(),
+            )
             self._finance_repo.save_expense(expense)
             return expense, self._update_alerts(session.user_id)
 
     def edit_expense(
-        self, session: Optional[Session], expense_id: str, amount: str | int | Decimal,
-        expense_date: date, category: str, description: Optional[str] = "",
+        self,
+        session: Optional[Session],
+        expense_id: str,
+        amount: str | int | Decimal,
+        expense_date: date,
+        category: str,
+        description: Optional[str] = "",
     ) -> tuple[Expense, list[BudgetAlert]]:
         session = self.require_active_session(session)
         with self._transaction():
             expense = self._get_expense(session, expense_id)
             self._check_currency(session.user_id)
-            expense.edit_details(amount, expense_date, category, description, today=self._clock.today())
+            expense.edit_details(
+                amount, expense_date, category, description, today=self._clock.today()
+            )
             self._finance_repo.save_expense(expense)
             return expense, self._update_alerts(session.user_id)
 

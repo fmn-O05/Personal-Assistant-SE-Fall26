@@ -20,7 +20,11 @@ def load_finance():
 
     if request.method == "POST":
         token = request.form.get("csrf_token", "")
-        if not token or not token.isascii() or not secrets.compare_digest(token, session.get("finance_csrf", "")):
+        if (
+            not token
+            or not token.isascii()
+            or not secrets.compare_digest(token, session.get("finance_csrf", ""))
+        ):
             abort(400, "Reload the page and try again.")
     elif "finance_csrf" not in session:
         session["finance_csrf"] = secrets.token_urlsafe(32)
@@ -34,8 +38,12 @@ def access_denied(error):
 
 def show_form(form, record_id, values, errors=None):
     return render_template(
-        "finance.html", form=form, record_id=record_id, values=values, errors=errors or {},
-    ), 422 if errors else 200
+        "finance.html",
+        form=form,
+        record_id=record_id,
+        values=values,
+        errors=errors or {},
+    ), (422 if errors else 200)
 
 
 @finance_bp.get("/finance")
@@ -44,7 +52,8 @@ def index():
     record_id = request.args.get("id")
     if not form:
         return render_template(
-            "finance.html", form="",
+            "finance.html",
+            form="",
             budgets=g.finance.list_budgets(g.user_session),
             expenses=g.finance.list_expenses(g.user_session),
         )
@@ -58,18 +67,30 @@ def index():
         for row in g.finance.list_budgets(g.user_session):
             budget = row["budget"]
             if budget.budget_id == record_id:
-                return show_form(form, record_id, {
-                    "amount": budget.amount, "category": budget.category,
-                    "start_date": budget.start_date, "end_date": budget.end_date,
-                    "threshold_percent": budget.threshold_percent,
-                })
+                return show_form(
+                    form,
+                    record_id,
+                    {
+                        "amount": budget.amount,
+                        "category": budget.category,
+                        "start_date": budget.start_date,
+                        "end_date": budget.end_date,
+                        "threshold_percent": budget.threshold_percent,
+                    },
+                )
     elif form in ("expense", "delete_expense"):
         for expense in g.finance.list_expenses(g.user_session):
             if expense.expense_id == record_id:
-                return show_form(form, record_id, {
-                    "amount": expense.amount, "date": expense.date,
-                    "category": expense.category, "description": expense.description,
-                })
+                return show_form(
+                    form,
+                    record_id,
+                    {
+                        "amount": expense.amount,
+                        "date": expense.date,
+                        "category": expense.category,
+                        "description": expense.description,
+                    },
+                )
     else:
         abort(400)
     raise NotFoundError()
@@ -114,9 +135,13 @@ def add_budget(budget_id=None):
     category = values.get("category", "")
     try:
         if budget_id is None:
-            _, alerts = g.finance.add_budget(g.user_session, amount, start, end, threshold, category)
+            _, alerts = g.finance.add_budget(
+                g.user_session, amount, start, end, threshold, category
+            )
         else:
-            _, alerts = g.finance.edit_budget(g.user_session, budget_id, amount, start, end, threshold, category)
+            _, alerts = g.finance.edit_budget(
+                g.user_session, budget_id, amount, start, end, threshold, category
+            )
     except ValidationError as exc:
         return show_form("budget", budget_id, values, {**exc.field_errors, **errors})
     return saved("Budget saved.", alerts)
@@ -141,9 +166,13 @@ def add_expense(expense_id=None):
 
     try:
         if expense_id is None:
-            _, alerts = g.finance.add_expense(g.user_session, amount, expense_date, category, description)
+            _, alerts = g.finance.add_expense(
+                g.user_session, amount, expense_date, category, description
+            )
         else:
-            _, alerts = g.finance.edit_expense(g.user_session, expense_id, amount, expense_date, category, description)
+            _, alerts = g.finance.edit_expense(
+                g.user_session, expense_id, amount, expense_date, category, description
+            )
     except ValidationError as exc:
         return show_form("expense", expense_id, values, {**exc.field_errors, **errors})
     return saved("Expense saved.", alerts)
