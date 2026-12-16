@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% set task = kind == 'task' %}
+{% set label = 'Tasks' if task else 'Goals' %}
+{% set endpoint = 'tasks_goals.save_' ~ kind %}
+{% block title %}{{ label }}{% endblock %}
+{% macro editor(item=none, id=none) %}
+  {% set action = 'edit' if item else 'create' %}
+  {% set retry = operation == action and selected == id %}
+  {% set values = request.form if retry else (item or {}) %}
+  {% set issues = errors if retry else {} %}
+  {% set prefix = 'edit-' ~ id ~ '-' if item else 'new-' %}
+  <form method="post" action="{{ url_for(endpoint, record_id=id) }}" novalidate>
+    {{ token(action) }}
+    {{ form_field('title','Title',value=values.title|default(''),errors=issues,required=true,prefix=prefix) }}
+    {% if task %}
+      {{ form_field('due_date','Due date','date',values.due_date|default(''),issues,required=true,prefix=prefix) }}
+      {{ form_field('priority','Priority',value=values.priority|default('Medium'),errors=issues,options=priorities,required=true,prefix=prefix) }}
+    {% else %}
+      {{ form_field('target_date','Target date (optional)','date',values.target_date|default(''),issues,prefix=prefix) }}
+    {% endif %}
+    <button>{{ 'Save changes' if item else 'Add ' ~ kind }}</button>
+  </form>
+{% endmacro %}
+{% block content %}
+  <p class="eyebrow">My workspace</p>
+  <h1>{{ label }} <span class="count">{{ records|length }}</span></h1>
+  <div class="columns">
+    <section class="panel">
+      <h2>New {{ kind }}</h2>
+      {{ editor() }}
+    </section>
+    <section class="stack" aria-label="{{ label }}">
+      {% for item in records %}
+        {% set id = item.task_id if task else item.goal_id %}
+        {% set issues = errors if selected == id else {} %}
+        <article class="panel">
+          <div class="row">
+            <h2>{{ item.title }}</h2>
+            <span class="pill">{{ item.status.value if task else ('Completed' if item.is_completed() else 'Active') }}</span>
+          </div>
+          {% if task %}
+            <p>Due {{ item.due_date }} · {{ item.priority.value }} priority</p>
+          {% else %}
+            <p>{{ item.progress }}% complete · {{ 'Target ' ~ item.target_date if item.target_date else 'No target date' }}</p>
+            <progress value="{{ item.progress }}" max="100" aria-label="Goal progress"></progress>
+          {% endif %}
+          <form class="inline" method="post" action="{{ url_for(endpoint, record_id=id) }}" novalidate>
+            {{ token('status' if task else 'progress') }}
+            {% if task %}
+              {{ form_field('status','Status',value=item.status,errors=issues,options=statuses,required=true,prefix=id ~ '-') }}
+            {% else %}
+              {{ form_field('progress','Progress (%)','number',request.form.get('progress') if operation == 'progress' and selected == id else item.progress,issues,required=true,prefix=id ~ '-',min=0,max=100) }}
+            {% endif %}
+            <button class="quiet">Update</button>
+          </form>
+          <details {% if operation == 'edit' and selected == id %}open{% endif %}>
+            <summary>Edit {{ kind }}</summary>
+            {{ editor(item,id) }}
+            <form method="post" action="{{ url_for(endpoint, record_id=id) }}" onsubmit="return confirm('Delete this {{ kind }} permanently?')">
+              {{ token('delete') }}
+              <button class="danger">Delete {{ kind }}</button>
+            </form>
+          </details>
+        </article>
+      {% else %}
+        <div class="panel empty"><h2>No {{ label|lower }} yet</h2><p>Add your first {{ kind }} to see it here.</p></div>
+      {% endfor %}
+    </section>
+  </div>
+{% endblock %}
