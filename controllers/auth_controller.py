@@ -5,15 +5,16 @@ from typing import Optional
 
 from controllers.base_controller import BaseController
 from interfaces import Clock, FinanceRepository, PasswordHasher, UserRepository
-from models.dashboard import DashboardSummary
 from models.enums import Currency, Role
-from models.exceptions import AuthenticationError, AuthorizationError, ValidationError
+from models.exceptions import (
+    AuthenticationError,
+    NotFoundError,
+    ValidationError,
+)
 from models.person import (
     Session,
     User,
     normalize_email,
-    validate_email,
-    validate_non_blank,
     validate_password_strength,
 )
 
@@ -38,19 +39,23 @@ class AuthController(BaseController):
         full_name: str,
         email: str,
         password: str,
+        role: Optional[Role | str] = None,
+        phone: Optional[str] = None,
         confirm_password: Optional[str] = None,
     ) -> User:
         errors: dict[str, str] = {}
-        cleaned_name = ""
-        cleaned_email = ""
+        candidate: Optional[User] = None
 
         try:
-            cleaned_name = validate_non_blank(full_name, "full_name", "Full name")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-
-        try:
-            cleaned_email = validate_email(email)
+            candidate = User(
+                user_id=uuid.uuid4().hex,
+                full_name=full_name,
+                email=email,
+                password_hash="pending",
+                password_salt="pending",
+                role=role,
+                phone=phone,
+            )
         except ValidationError as exc:
             errors.update(exc.field_errors)
 
@@ -62,25 +67,27 @@ class AuthController(BaseController):
         if confirm_password is not None and isinstance(password, str) and password != confirm_password:
             errors["confirm_password"] = "Passwords do not match."
 
-        if cleaned_email and "email" not in errors:
-            if self._user_repo.get_by_email(cleaned_email) is not None:
+        if candidate is not None and "email" not in errors:
+            if self._user_repo.get_by_email(candidate.email) is not None:
                 errors["email"] = "An account with this email already exists."
 
-        if errors:
+        if errors or candidate is None:
             raise ValidationError(errors)
 
         password_hash, password_salt = self._hasher.hash_password(password)
         user = User(
-            user_id=uuid.uuid4().hex,
-            full_name=cleaned_name,
-            email=cleaned_email,
+            user_id=candidate.user_id,
+            full_name=candidate.full_name,
+            email=candidate.email,
             password_hash=password_hash,
             password_salt=password_salt,
+            role=candidate.role,
+            phone=candidate.phone,
         )
         self._user_repo.save_user(user)
         return user
 
-    def sign_in(self, email: str, password: str) -> tuple[User, Session, DashboardSummary]:
+    def sign_in(self, email: str, password: str) -> tuple[Session, User]:
         if not isinstance(email, str) or not email.strip() or not isinstance(password, str) or not password:
             raise AuthenticationError("Invalid email or password.")
 
@@ -89,15 +96,13 @@ class AuthController(BaseController):
         if user is None or not user.verify_password(password, self._hasher):
             raise AuthenticationError("Invalid email or password.")
 
-        now = self._clock.now()
         session = Session(
             session_id=uuid.uuid4().hex,
             user_id=user.user_id,
-            started_at=now,
+            started_at=self._clock.now(),
             active=True,
         )
-        summary = DashboardSummary(owner_id=user.user_id, today=now.date())
-        return user, session, summary
+        return session, user
 
     def sign_out(self, session: Optional[Session]) -> None:
         if session is not None and session.is_active():
@@ -107,7 +112,7 @@ class AuthController(BaseController):
         active_session = self.require_active_session(session)
         user = self._user_repo.get_by_id(active_session.user_id)
         if user is None:
-            raise AuthorizationError("User account not found.")
+            raise NotFoundError("Record not found.")
         return user
 
     def update_profile(
@@ -138,7 +143,7 @@ class AuthController(BaseController):
         current_password: str,
         new_password: str,
         confirm_password: Optional[str] = None,
-    ) -> User:
+    ) -> None:
         user = self.get_profile(session)
         errors: dict[str, str] = {}
 
@@ -165,4 +170,3 @@ class AuthController(BaseController):
         password_hash, password_salt = self._hasher.hash_password(new_password)
         user.update_password_credentials(password_hash, password_salt)
         self._user_repo.save_user(user)
-        return user

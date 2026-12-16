@@ -9,7 +9,6 @@ from interfaces import Clock, FinanceRepository, ProductivityRepository, Schedul
 from models.dashboard import DashboardSummary
 from models.enums import GoalFilter
 from models.person import Session
-from models.schedule import Appointment, Event, ScheduleItem
 
 
 class DashboardController(BaseController):
@@ -27,7 +26,7 @@ class DashboardController(BaseController):
         self._finance_repo = finance_repo
         self._clock = clock
 
-    def get_dashboard_data(self, session: Optional[Session]) -> dict[str, Any]:
+    def get_dashboard(self, session: Optional[Session]) -> dict[str, Any]:
         active_session = self.require_active_session(session)
         user_id = active_session.user_id
         now = self._clock.now()
@@ -36,12 +35,7 @@ class DashboardController(BaseController):
 
         appointments = self._schedule_repo.list_appointments_by_owner(user_id)
         events = self._schedule_repo.list_events_by_owner(user_id)
-        schedule_items: list[ScheduleItem] = [*appointments, *events]
 
-        upcoming_schedule = sorted(
-            [item for item in schedule_items if item.is_upcoming(now, window_end)],
-            key=lambda item: item.start_time,
-        )
         upcoming_appointments = sorted(
             [item for item in appointments if item.is_upcoming(now, window_end)],
             key=lambda item: item.start_time,
@@ -65,21 +59,17 @@ class DashboardController(BaseController):
         current_budgets = []
         for budget in budgets:
             if budget.is_current(today):
-                spent = budget.calculate_total(expenses)
+                total_spent = budget.calculate_total(expenses)
                 remaining = budget.get_remaining(expenses)
                 current_budgets.append(
                     {
                         "budget": budget,
-                        "spent": spent,
+                        "total_spent": total_spent,
                         "remaining": remaining,
                     }
                 )
 
         return {
-            "now": now,
-            "today": today,
-            "window_end": window_end,
-            "upcoming_schedule": upcoming_schedule,
             "upcoming_appointments": upcoming_appointments,
             "upcoming_events": upcoming_events,
             "pending_tasks": pending_tasks,
@@ -87,7 +77,7 @@ class DashboardController(BaseController):
             "current_budgets": current_budgets,
         }
 
-    def get_summaries(
+    def get_activity_summary(
         self,
         session: Optional[Session],
         summary: DashboardSummary,
@@ -96,9 +86,10 @@ class DashboardController(BaseController):
         self.require_owner(active_session, summary.owner_id)
         user_id = active_session.user_id
 
-        # 1) Activity summary (inclusive date range on start_time.date())
         appointments = self._schedule_repo.list_appointments_by_owner(user_id)
         events = self._schedule_repo.list_events_by_owner(user_id)
+        tasks = self._productivity_repo.list_tasks_by_owner(user_id)
+
         filtered_appointments = sorted(
             [
                 appt
@@ -115,15 +106,34 @@ class DashboardController(BaseController):
             ],
             key=lambda item: item.start_time,
         )
-        activity_items: list[Appointment | Event] = sorted(
-            [*filtered_appointments, *filtered_events],
-            key=lambda item: item.start_time,
+        filtered_tasks = sorted(
+            [
+                task
+                for task in tasks
+                if summary.activity_start_date <= task.due_date <= summary.activity_end_date
+            ],
+            key=lambda item: item.due_date,
         )
 
-        # 2) Financial summary (independent date range + optional category filter)
+        return {
+            "appointments": filtered_appointments,
+            "events": filtered_events,
+            "tasks": filtered_tasks,
+        }
+
+    def get_financial_summary(
+        self,
+        session: Optional[Session],
+        summary: DashboardSummary,
+    ) -> dict[str, Any]:
+        active_session = self.require_active_session(session)
+        self.require_owner(active_session, summary.owner_id)
+        user_id = active_session.user_id
+
         all_expenses = self._finance_repo.list_expenses_by_owner(user_id)
         norm_cat = summary.normalized_financial_category()
         filtered_expenses = []
+
         for exp in sorted(all_expenses, key=lambda item: item.date):
             if not summary.financial_all_dates:
                 if summary.financial_start_date is not None and exp.date < summary.financial_start_date:
@@ -134,9 +144,21 @@ class DashboardController(BaseController):
                 continue
             filtered_expenses.append(exp)
 
-        financial_total = sum((exp.amount for exp in filtered_expenses), Decimal("0"))
+        total = sum((exp.amount for exp in filtered_expenses), Decimal("0"))
+        return {
+            "expenses": filtered_expenses,
+            "total": total,
+        }
 
-        # 3) Goal summary (Active / Completed / All)
+    def get_goal_summary(
+        self,
+        session: Optional[Session],
+        summary: DashboardSummary,
+    ) -> dict[str, Any]:
+        active_session = self.require_active_session(session)
+        self.require_owner(active_session, summary.owner_id)
+        user_id = active_session.user_id
+
         all_goals = self._productivity_repo.list_goals_by_owner(user_id)
         if summary.goal_filter == GoalFilter.ACTIVE:
             filtered_goals = [goal for goal in all_goals if goal.is_active()]
@@ -145,28 +167,7 @@ class DashboardController(BaseController):
         else:
             filtered_goals = list(all_goals)
 
-        return {
-            "summary": summary,
-            "activity": {
-                "start_date": summary.activity_start_date,
-                "end_date": summary.activity_end_date,
-                "appointments": filtered_appointments,
-                "events": filtered_events,
-                "items": activity_items,
-            },
-            "financial": {
-                "start_date": summary.financial_start_date,
-                "end_date": summary.financial_end_date,
-                "all_dates": summary.financial_all_dates,
-                "category": summary.financial_category,
-                "expenses": filtered_expenses,
-                "total_spent": financial_total,
-            },
-            "goals": {
-                "filter": summary.goal_filter,
-                "items": filtered_goals,
-            },
-        }
+        return {"goals": filtered_goals}
 
     def update_activity_filter(
         self,

@@ -6,7 +6,7 @@ from typing import Optional
 
 from controllers.base_controller import BaseController
 from interfaces import ScheduleRepository
-from models.exceptions import AuthorizationError, ConflictError, ValidationError
+from models.exceptions import ConflictError, NotFoundError
 from models.person import Session
 from models.schedule import Appointment
 
@@ -26,11 +26,11 @@ class AppointmentController(BaseController):
         active_session = self.require_active_session(session)
         appointment = self._schedule_repo.get_appointment(item_id)
         if appointment is None:
-            raise AuthorizationError("Appointment not found.")
+            raise NotFoundError("Record not found.")
         self.require_owner(active_session, appointment.owner_id)
         return appointment
 
-    def find_conflicts(
+    def _find_conflicts(
         self,
         candidate: Appointment,
         exclude_item_id: Optional[str] = None,
@@ -43,7 +43,7 @@ class AppointmentController(BaseController):
         ]
         return sorted(conflicts, key=lambda item: item.start_time)
 
-    def create_appointment(
+    def add_appointment(
         self,
         session: Optional[Session],
         title: str,
@@ -59,14 +59,14 @@ class AppointmentController(BaseController):
             start_time=start_time,
             end_time=end_time,
         )
-        conflicts = self.find_conflicts(appointment)
+        conflicts = self._find_conflicts(appointment)
         if conflicts and not confirm_conflict:
             raise ConflictError(conflicts)
 
         self._schedule_repo.save_appointment(appointment)
         return appointment
 
-    def update_appointment(
+    def edit_appointment(
         self,
         session: Optional[Session],
         item_id: str,
@@ -88,7 +88,7 @@ class AppointmentController(BaseController):
             or candidate.end_time != appointment.end_time
         )
         if time_changed:
-            conflicts = self.find_conflicts(candidate, exclude_item_id=appointment.item_id)
+            conflicts = self._find_conflicts(candidate, exclude_item_id=appointment.item_id)
             if conflicts and not confirm_conflict:
                 raise ConflictError(conflicts)
 
