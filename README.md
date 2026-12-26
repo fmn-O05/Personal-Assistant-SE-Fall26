@@ -5,7 +5,7 @@ Software Engineering · Fall 2026 · Phase 3 · TA Hassan Mourad
 
 Personal Assistant brings appointments, events, reminders, tasks, goals, budgets, and expenses into one local web application for students and university staff. Each signed-in user manages their own records, and all financial amounts are entered manually in `EGP` without external bank connections.
 
-## Phase 1 & Phase 2 deliverables
+## Phase 1, Phase 2 & team contributions
 
 | Phase | File | Description |
 |---|---|---|
@@ -14,6 +14,7 @@ Personal Assistant brings appointments, events, reminders, tasks, goals, budgets
 | Phase 2 | [Hassan_Mourad_20220440_20220542_20243064_20230592_20240823_Phase2.pdf](Phase2/Hassan_Mourad_20220440_20220542_20243064_20230592_20240823_Phase2.pdf) | Phase 2 SRS & all 12 UML diagrams |
 | Phase 2 | [Team_Contributions.pdf](Phase2/Team_Contributions.pdf) | Phase 2 workload division (70 pts) |
 | Phase 2 | [PersonalAssistant_Phase2.vpp](Phase2/PersonalAssistant_Phase2.vpp) | Visual Paradigm source project (12 UML diagrams) |
+| Phase 2 & 3 | [Team_Contributions_Phase2_Phase3.pdf](Team_Contributions_Phase2_Phase3.pdf) | Combined Phase 2 & Phase 3 team contributions |
 
 ## Quick start
 
