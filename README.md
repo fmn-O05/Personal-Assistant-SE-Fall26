@@ -37,7 +37,7 @@ python -m pip install -r requirements.txt
 python -m pytest -v
 ```
 
-`tests/test_app.py` runs **7 automated tests** covering `AT-01`–`AT-26`, `NFR01`–`NFR04`, unified CSRF protection, session cookie hardening, `409` overlap re-check, `EGP`-only persistence, and a 500-record dashboard timing check (`< 2.0s`).
+`tests/test_app.py` runs **7 automated tests** covering core flows across `AT-01`–`AT-26` (remaining edge cases are covered by the manual testing checklist below), plus `NFR01`–`NFR04`, unified CSRF protection, session cookie hardening, `409` overlap re-check, `EGP`-only persistence, and a 500-record dashboard timing check (`< 2.0s`).
 
 ## Running the application
 

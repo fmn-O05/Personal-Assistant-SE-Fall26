@@ -89,7 +89,7 @@ def _make_fast_app(db_path: Path, now: datetime):
 
 
 def test_account_auth_profile_and_isolation(tmp_path: Path):
-    """AT-01..AT-06, NFR02: registration, hashing, profile delegation, CSRF, isolation."""
+    """Core flows (AT-01..AT-06, NFR02): registration, hashing, profile delegation, CSRF, isolation."""
     db_path = tmp_path / "auth.db"
     clock = FakeClock(datetime(2026, 10, 10, 9, 0))
     app, store = build_app(db_path=db_path, clock=clock, secret_key="auth-secret")
@@ -138,10 +138,6 @@ def test_account_auth_profile_and_isolation(tmp_path: Path):
             data={"_csrf": tok, "full_name": "Alice Updated", "role": Role.STUDENT.value, "phone": "+201001234567"},
         )
         assert resp.status_code == 303
-        set_cookie = resp.headers.get("Set-Cookie", "")
-        if set_cookie:
-            assert "SameSite=Lax" in set_cookie
-            assert "HttpOnly" in set_cookie
         assert alice.post(
             "/profile",
             data={"_csrf": _csrf(alice, "/profile"), "full_name": "", "role": "InvalidRole", "phone": "bad"},
@@ -150,17 +146,25 @@ def test_account_auth_profile_and_isolation(tmp_path: Path):
         assert "Alice Updated" in reloaded
         assert "+201001234567" in reloaded
 
-        # Password change
+        # Password change, logout protection, cookie flags unconditionally on login, and new password login
         assert alice.post(
             "/profile/password",
             data={"_csrf": _csrf(alice, "/profile"), "current_password": _VALID_PASS, "new_password": "NewPass!2B"},
         ).status_code == 303
         assert alice.post("/logout", data={"_csrf": _csrf(alice, "/profile")}).status_code == 303
+        assert alice.get("/dashboard").status_code == 302
         assert alice.post(
             "/login",
             data={"_csrf": _csrf(alice, "/login"), "email": "alice@uni.edu", "password": _VALID_PASS},
         ).status_code == 401
-        _register_and_login(alice, email="alice2@uni.edu", full_name="Alice Two")
+        login_resp = alice.post(
+            "/login",
+            data={"_csrf": _csrf(alice, "/login"), "email": "alice@uni.edu", "password": "NewPass!2B"},
+        )
+        assert login_resp.status_code == 303
+        set_cookie = login_resp.headers.get("Set-Cookie", "")
+        assert "SameSite=Lax" in set_cookie
+        assert "HttpOnly" in set_cookie
 
         # Unified CSRF returns 400 across ALL 5 blueprints when _csrf is omitted
         for protected_post in (
@@ -194,7 +198,7 @@ def test_account_auth_profile_and_isolation(tmp_path: Path):
 
 
 def test_appointments_ordering_and_conflict_recheck(tmp_path: Path):
-    """AT-07..AT-09, NFR03: sorting, touching boundary, 409 confirm, re-check on edited time."""
+    """Core flows (AT-07..AT-09, NFR03): sorting, touching boundary, 409 confirm, re-check on edited time."""
     db_path = tmp_path / "appt.db"
     app, store, _clock, _ctrls = _make_fast_app(db_path, datetime(2026, 10, 10, 9, 0))
     client = app.test_client()
@@ -299,7 +303,7 @@ def test_appointments_ordering_and_conflict_recheck(tmp_path: Path):
 
 
 def test_tasks_and_goals_lifecycles(tmp_path: Path):
-    """AT-10..AT-15: task status transitions (incl. Done -> To do), goal progress & blank target."""
+    """Core flows (AT-10..AT-15): task status transitions (incl. Done -> To do), goal progress & blank target."""
     db_path = tmp_path / "prod.db"
     app, store, _clock, _ctrls = _make_fast_app(db_path, datetime(2026, 10, 10, 9, 0))
     client = app.test_client()
@@ -383,7 +387,7 @@ def test_tasks_and_goals_lifecycles(tmp_path: Path):
 
 
 def test_events_and_reminder_delivery_lifecycle(tmp_path: Path):
-    """AT-16..AT-19: optional end time, save-time/poll/sign-in delivery once, reschedule reset, cascade delete."""
+    """Core flows (AT-16..AT-19): optional end time, save-time/poll/sign-in delivery once, reschedule reset, cascade delete."""
     db_path = tmp_path / "events.db"
     app, store, clock, _ctrls = _make_fast_app(db_path, datetime(2026, 10, 10, 9, 0))
     client = app.test_client()
@@ -403,7 +407,7 @@ def test_events_and_reminder_delivery_lifecycle(tmp_path: Path):
         )
         assert r.status_code == 302
         follow_html = client.get("/schedule").get_data(as_text=True)
-        assert "Reminder: &#39;Quick Sync&#39; starts at 2026-10-10 09:30." in follow_html or "Quick Sync" in follow_html
+        assert '<div class="banner reminder">Reminder: &#39;Quick Sync&#39; starts at 2026-10-10 09:30.</div>' in follow_html
         assert client.get("/api/reminders/due").get_json()["reminders"] == []
 
         # Event 2: 24-hour reminder delivered once when clock advances
@@ -458,7 +462,7 @@ def test_events_and_reminder_delivery_lifecycle(tmp_path: Path):
             data={"_csrf": _csrf(client, "/login"), "email": "omar@uni.edu", "password": _VALID_PASS},
         )
         dash_html = client.get("/dashboard").get_data(as_text=True)
-        assert "SE Midterm Hall 3" in dash_html
+        assert '<div class="banner reminder">Reminder: &#39;SE Midterm Hall 3&#39; starts at 2026-10-13 10:00.</div>' in dash_html
         assert client.get("/api/reminders/due").get_json()["reminders"] == []
 
         # Deleting event cascades reminder row
@@ -469,7 +473,7 @@ def test_events_and_reminder_delivery_lifecycle(tmp_path: Path):
 
 
 def test_budgets_expenses_and_alert_transitions(tmp_path: Path):
-    """AT-20..AT-24: EGP-only, general+category coexistence, overlap rejection, alerts once/reset, keep expenses."""
+    """Core flows (AT-20..AT-24): EGP-only, general+category coexistence, overlap rejection, alerts once/reset, keep expenses."""
     app, store, _clock, ctrls = _make_fast_app(tmp_path / "finance.db", datetime(2026, 10, 10, 9, 0))
     client = app.test_client()
     try:
@@ -514,7 +518,7 @@ def test_budgets_expenses_and_alert_transitions(tmp_path: Path):
 
 
 def test_dashboard_overview_and_independent_filters(tmp_path: Path):
-    """AT-25..AT-26: 7-day/current-month overview, PRG 303, All dates default, 422 preservation, independent reset."""
+    """Core flows (AT-25..AT-26): 7-day/current-month overview, PRG 303, All dates default, 422 preservation, independent reset."""
     app, store, clock, ctrls = _make_fast_app(tmp_path / "dash.db", datetime(2026, 10, 10, 9, 0))
     client = app.test_client()
     try:
