@@ -27,7 +27,6 @@ def build_app(
     clock: Optional[Clock] = None,
     secret_key: Optional[str] = None,
 ) -> tuple[Flask, SQLiteStore]:
-    """Wire persistence, clock, hasher, controllers, and Flask blueprints."""
     store = SQLiteStore(db_path)
     active_clock = clock if clock is not None else SystemClock()
     hasher = Pbkdf2PasswordHasher()
@@ -39,8 +38,7 @@ def build_app(
         "finance": FinanceController(store, active_clock),
         "dashboard": DashboardController(store, store, store, active_clock),
     }
-    app = create_app(controllers=controllers, clock=active_clock, secret_key=secret_key)
-    return app, store
+    return create_app(controllers=controllers, clock=active_clock, secret_key=secret_key), store
 
 
 def main() -> None:

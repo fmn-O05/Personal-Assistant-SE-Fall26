@@ -1,4 +1,3 @@
-"""Productivity forms adapt HTML input to the team controller API."""
 from datetime import date
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -14,12 +13,6 @@ tasks_goals_bp = Blueprint("tasks_goals", __name__)
 @login_required
 def index():
     return page("goal" if request.args.get("tab") == "goals" else "task")
-
-
-@tasks_goals_bp.before_request
-def check_availability():
-    if get_current_session() and get_controllers().get("task_goal") is None:
-        return render_template("tasks_goals.html", unavailable=True), 503
 
 
 def page(kind, errors=None, operation=None, record_id=None):
@@ -39,7 +32,6 @@ def details(kind):
     try:
         day = date.fromisoformat(value) if value else None
     except ValueError:
-        # Never interpret an invalid optional date as a request to erase it.
         errors = {field: "Enter a valid date."}
         if not form.get("title", "").strip():
             errors["title"] = "Enter a title."
@@ -60,7 +52,6 @@ def progress_value():
 
 
 def submit(kind, action, method, record_id=None):
-    """Only route functions choose the controller method and record type."""
     args = [get_current_session()]
     if record_id is not None:
         args.append(record_id)
@@ -75,8 +66,7 @@ def submit(kind, action, method, record_id=None):
             method(*args)
     except ValidationError as exc:
         return page(kind, exc.field_errors, action, record_id), 422
-    result = "deleted" if action == "delete" else "saved"
-    flash(f"{kind.capitalize()} {result}.", "success")
+    flash(f"{kind.capitalize()} {'deleted' if action == 'delete' else 'saved'}.", "success")
     return redirect(url_for("tasks_goals.index", tab=kind + "s"), 303)
 
 

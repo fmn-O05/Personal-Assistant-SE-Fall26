@@ -37,7 +37,7 @@ python -m pip install -r requirements.txt
 python -m pytest -v
 ```
 
-`tests/test_app.py` runs **7 automated tests** covering core flows across `AT-01`–`AT-26` (remaining edge cases are covered by the manual testing checklist below), plus `NFR01`–`NFR04`, unified CSRF protection, session cookie hardening, `409` overlap re-check, `EGP`-only persistence, and a 500-record dashboard timing check (`< 2.0s`).
+`tests/test_app.py` runs **4 automated tests** covering core flows across `AT-01`–`AT-26` (remaining edge cases are covered by the manual testing checklist below), plus `NFR01`–`NFR04`, unified CSRF protection, session cookie hardening, `409` overlap re-check, `EGP`-only persistence, and dashboard response timing (`< 2.0s`).
 
 ## Running the application
 
@@ -55,7 +55,7 @@ Data is stored locally in `data/assistant.db` with `PRAGMA foreign_keys = ON` an
 ## Architecture and routes
 
 - **Models (`models/`):** 12 pure Python domain entities matching Phase 2 Section 11, exact `Decimal` money arithmetic (`EGP`), overlap detection, reminder state, budget alerts, and `DashboardSummary` filters.
-- **Interfaces (`interfaces.py`, `clock.py`, `security.py`):** Four repository ABCs, `Clock` (`SystemClock` / `FakeClock`), and `PasswordHasher` (`Pbkdf2PasswordHasher` / `FastTestHasher`).
+- **Interfaces (`interfaces.py`, `clock.py`, `security.py`):** Four repository ABCs, `Clock` (`SystemClock` / `FakeClock`), and `PasswordHasher` (`Pbkdf2PasswordHasher`).
 - **Controllers (`controllers/`):** `BaseController` authorization plus `AuthController`, `AppointmentController`, `EventController`, `TaskGoalController`, `FinanceController`, and `DashboardController`.
 - **Persistence (`persistence/sqlite_store.py`, `schema.sql`):** Parameterized SQLite persistence across 8 tables with cascade reminder deletion and `IntegrityError` mapping to `ValidationError`.
 - **Views (`views/`, `main.py`):** App factory in `views/web_app.py` with centralized CSRF checks (`400`), `HttpOnly`/`SameSite=Lax` cookies, `Cache-Control: no-store`, five blueprints, Jinja2 templates, and `views/static/style.css`.

@@ -16,58 +16,23 @@ def is_pure_date(value) -> bool:
     return isinstance(value, date) and not isinstance(value, datetime)
 
 
-def validate_non_blank(value: str, field: str, label: str) -> str:
+def require_text(value, field: str, label: str, errors: dict[str, str]) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise ValidationError({field: f"{label} cannot be blank."})
+        errors[field] = f"{label} cannot be blank."
+        return ""
     return value.strip()
 
 
-def normalize_email(email: str) -> str:
-    return email.strip().lower()
+def validate_non_blank(value: str, field: str, label: str) -> str:
+    errors: dict[str, str] = {}
+    cleaned = require_text(value, field, label, errors)
+    if errors:
+        raise ValidationError(errors)
+    return cleaned
 
 
-def validate_email(email: str) -> str:
-    if not isinstance(email, str) or not email.strip():
-        raise ValidationError({"email": "Email is required."})
-
-    normalized = normalize_email(email)
-    if any(ch.isspace() for ch in normalized) or normalized.count("@") != 1:
-        raise ValidationError({"email": "Enter a valid email address."})
-
-    local_part, domain_part = normalized.split("@")
-    domain_segments = domain_part.split(".")
-    if not local_part or len(domain_segments) < 2 or any(not seg for seg in domain_segments):
-        raise ValidationError({"email": "Enter a valid email address."})
-
-    return normalized
-
-
-def validate_password_strength(password: str, field: str = "password") -> None:
-    if not isinstance(password, str) or len(password) < 8:
-        raise ValidationError(
-            {field: "Password must be at least 8 characters with A-Z, 0-9, and one of !@#$%^&*."}
-        )
-    has_upper = any("A" <= ch <= "Z" for ch in password)
-    has_digit = any("0" <= ch <= "9" for ch in password)
-    has_special = any(ch in _SPECIAL_CHARS for ch in password)
-    if not (has_upper and has_digit and has_special):
-        raise ValidationError(
-            {field: "Password must include an uppercase letter (A-Z), a digit (0-9), and one of !@#$%^&*."}
-        )
-
-
-def _clean_optional_phone(phone: Optional[str], errors: dict[str, str]) -> Optional[str]:
-    if phone is None:
-        return None
-    if not isinstance(phone, str):
-        errors["phone"] = "Phone number must be text."
-        return None
-    stripped = phone.strip()
-    return stripped or None
-
-
-def _parse_optional_enum(value, enum_cls, field: str, label: str, errors: dict[str, str]):
-    if value is None or (isinstance(value, str) and not value.strip()):
+def parse_enum(value, enum_cls, field: str, label: str, errors: dict[str, str], optional: bool = False):
+    if optional and (value is None or (isinstance(value, str) and not value.strip())):
         return None
     if isinstance(value, enum_cls):
         return value
@@ -81,30 +46,62 @@ def _parse_optional_enum(value, enum_cls, field: str, label: str, errors: dict[s
     return None
 
 
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def validate_email(email: str) -> str:
+    if not isinstance(email, str) or not email.strip():
+        raise ValidationError({"email": "Email is required."})
+    normalized = normalize_email(email)
+    if any(ch.isspace() for ch in normalized) or normalized.count("@") != 1:
+        raise ValidationError({"email": "Enter a valid email address."})
+    local_part, domain_part = normalized.split("@")
+    segments = domain_part.split(".")
+    if not local_part or len(segments) < 2 or any(not seg for seg in segments):
+        raise ValidationError({"email": "Enter a valid email address."})
+    return normalized
+
+
+def validate_password_strength(password: str, field: str = "password") -> None:
+    if not isinstance(password, str) or len(password) < 8:
+        raise ValidationError(
+            {field: "Password must be at least 8 characters with A-Z, 0-9, and one of !@#$%^&*."}
+        )
+    if not (
+        any("A" <= ch <= "Z" for ch in password)
+        and any("0" <= ch <= "9" for ch in password)
+        and any(ch in _SPECIAL_CHARS for ch in password)
+    ):
+        raise ValidationError(
+            {field: "Password must include an uppercase letter (A-Z), a digit (0-9), and one of !@#$%^&*."}
+        )
+
+
+def _clean_optional_phone(phone: Optional[str], errors: dict[str, str]) -> Optional[str]:
+    if phone is None:
+        return None
+    if not isinstance(phone, str):
+        errors["phone"] = "Phone number must be text."
+        return None
+    return phone.strip() or None
+
+
 class Person:
     def __init__(self, full_name: str, email: str, phone: Optional[str] = None) -> None:
         errors: dict[str, str] = {}
-        cleaned_name = ""
+        cleaned_name = require_text(full_name, "full_name", "Full name", errors)
         cleaned_email = ""
-
-        try:
-            cleaned_name = validate_non_blank(full_name, "full_name", "Full name")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-
         try:
             cleaned_email = validate_email(email)
         except ValidationError as exc:
             errors.update(exc.field_errors)
-
         cleaned_phone = _clean_optional_phone(phone, errors)
-
         if errors:
             raise ValidationError(errors)
-
-        self._full_name: str = cleaned_name
-        self._email: str = cleaned_email
-        self._phone: Optional[str] = cleaned_phone
+        self._full_name = cleaned_name
+        self._email = cleaned_email
+        self._phone = cleaned_phone
 
     @property
     def full_name(self) -> str:
@@ -120,18 +117,10 @@ class Person:
 
     def update_contact(self, full_name: str, phone: Optional[str] = None) -> None:
         errors: dict[str, str] = {}
-        cleaned_name = self._full_name
-
-        try:
-            cleaned_name = validate_non_blank(full_name, "full_name", "Full name")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-
+        cleaned_name = require_text(full_name, "full_name", "Full name", errors)
         cleaned_phone = _clean_optional_phone(phone, errors)
-
         if errors:
             raise ValidationError(errors)
-
         self._full_name = cleaned_name
         self._phone = cleaned_phone
 
@@ -148,49 +137,20 @@ class User(Person):
         phone: Optional[str] = None,
     ) -> None:
         errors: dict[str, str] = {}
-
-        cleaned_user_id = ""
+        cleaned_id = require_text(user_id, "user_id", "User ID", errors)
+        cleaned_hash = require_text(password_hash, "password_hash", "Password hash", errors)
+        cleaned_salt = require_text(password_salt, "password_salt", "Password salt", errors)
+        parsed_role = parse_enum(role, Role, "role", "Role", errors, optional=True)
         try:
-            cleaned_user_id = validate_non_blank(user_id, "user_id", "User ID")
+            super().__init__(full_name, email, phone)
         except ValidationError as exc:
             errors.update(exc.field_errors)
-
-        cleaned_name = ""
-        try:
-            cleaned_name = validate_non_blank(full_name, "full_name", "Full name")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-
-        cleaned_email = ""
-        try:
-            cleaned_email = validate_email(email)
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-
-        cleaned_phone = _clean_optional_phone(phone, errors)
-
-        cleaned_hash = ""
-        try:
-            cleaned_hash = validate_non_blank(password_hash, "password_hash", "Password hash")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-
-        cleaned_salt = ""
-        try:
-            cleaned_salt = validate_non_blank(password_salt, "password_salt", "Password salt")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-
-        parsed_role = _parse_optional_enum(role, Role, "role", "Role", errors)
-
         if errors:
             raise ValidationError(errors)
-
-        super().__init__(cleaned_name, cleaned_email, cleaned_phone)
-        self._user_id: str = cleaned_user_id
-        self._password_hash: str = cleaned_hash
-        self._password_salt: str = cleaned_salt
-        self._role: Optional[Role] = parsed_role
+        self._user_id = cleaned_id
+        self._password_hash = cleaned_hash
+        self._password_salt = cleaned_salt
+        self._role = parsed_role
 
     @property
     def user_id(self) -> str:
@@ -207,38 +167,28 @@ class User(Person):
         phone: Optional[str] = None,
     ) -> None:
         errors: dict[str, str] = {}
-        parsed_role = _parse_optional_enum(role, Role, "role", "Role", errors)
+        parsed_role = parse_enum(role, Role, "role", "Role", errors, optional=True)
         try:
             super().update_contact(full_name, phone)
         except ValidationError as exc:
             errors.update(exc.field_errors)
-
         if errors:
             raise ValidationError(errors)
-
         self._role = parsed_role
 
     def update_password(self, password_hash: str, password_salt: str) -> None:
         errors: dict[str, str] = {}
-        cleaned_hash = ""
-        cleaned_salt = ""
-        try:
-            cleaned_hash = validate_non_blank(password_hash, "password_hash", "Password hash")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-        try:
-            cleaned_salt = validate_non_blank(password_salt, "password_salt", "Password salt")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
+        cleaned_hash = require_text(password_hash, "password_hash", "Password hash", errors)
+        cleaned_salt = require_text(password_salt, "password_salt", "Password salt", errors)
         if errors:
             raise ValidationError(errors)
         self._password_hash = cleaned_hash
         self._password_salt = cleaned_salt
 
     def verify_password(self, plain_password: str, hasher: PasswordHasher) -> bool:
-        if not isinstance(plain_password, str):
-            return False
-        return hasher.verify(plain_password, self._password_hash, self._password_salt)
+        return isinstance(plain_password, str) and hasher.verify(
+            plain_password, self._password_hash, self._password_salt
+        )
 
     def credentials_for_storage(self) -> tuple[str, str]:
         return (self._password_hash, self._password_salt)
@@ -269,27 +219,18 @@ class Session:
         active: bool = True,
     ) -> None:
         errors: dict[str, str] = {}
-        cleaned_sid = ""
-        cleaned_uid = ""
-        try:
-            cleaned_sid = validate_non_blank(session_id, "session_id", "Session ID")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
-        try:
-            cleaned_uid = validate_non_blank(user_id, "user_id", "User ID")
-        except ValidationError as exc:
-            errors.update(exc.field_errors)
+        cleaned_sid = require_text(session_id, "session_id", "Session ID", errors)
+        cleaned_uid = require_text(user_id, "user_id", "User ID", errors)
         if not isinstance(started_at, datetime):
             errors["started_at"] = "Session start time must be a valid datetime."
         if not isinstance(active, bool):
             errors["active"] = "Active flag must be a boolean."
         if errors:
             raise ValidationError(errors)
-
-        self._session_id: str = cleaned_sid
-        self._user_id: str = cleaned_uid
-        self._started_at: datetime = started_at
-        self._active: bool = active
+        self._session_id = cleaned_sid
+        self._user_id = cleaned_uid
+        self._started_at = started_at
+        self._active = active
 
     @property
     def session_id(self) -> str:

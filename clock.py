@@ -6,8 +6,6 @@ from interfaces import Clock
 
 
 class SystemClock(Clock):
-    """Uses the device local clock and calendar (A02)."""
-
     def now(self) -> datetime:
         return datetime.now().replace(microsecond=0)
 

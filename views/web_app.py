@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib
 import os
 from functools import wraps
 from pathlib import Path
@@ -23,14 +22,6 @@ from models.dashboard import DashboardSummary
 from models.exceptions import AuthorizationError, NotFoundError
 from models.person import Session
 
-_BLUEPRINT_TARGETS = (
-    ("views.routes.auth_routes", "auth_bp"),
-    ("views.routes.dashboard_routes", "dashboard_bp"),
-    ("views.routes.schedule_routes", "schedule_bp"),
-    ("views.routes.tasks_goals_routes", "tasks_goals_bp"),
-    ("views.routes.finance_routes", "finance_bp"),
-)
-
 
 def csrf_token() -> str:
     if "_csrf" not in flask_session:
@@ -50,30 +41,22 @@ def _get_session_store() -> dict[str, tuple[Session, DashboardSummary]]:
     return current_app.extensions["assistant"]["session_store"]
 
 
-def get_current_session() -> Optional[Session]:
+def _current_pair() -> Optional[tuple[Session, DashboardSummary]]:
     sid = flask_session.get("session_id")
-    if not sid:
+    pair = _get_session_store().get(sid) if sid else None
+    if pair is None or not pair[0].is_active():
         return None
-    pair = _get_session_store().get(sid)
-    if pair is None:
-        return None
-    user_session, _ = pair
-    if not user_session.is_active():
-        return None
-    return user_session
+    return pair
+
+
+def get_current_session() -> Optional[Session]:
+    pair = _current_pair()
+    return pair[0] if pair is not None else None
 
 
 def get_current_summary() -> Optional[DashboardSummary]:
-    sid = flask_session.get("session_id")
-    if not sid:
-        return None
-    pair = _get_session_store().get(sid)
-    if pair is None:
-        return None
-    user_session, summary = pair
-    if not user_session.is_active():
-        return None
-    return summary
+    pair = _current_pair()
+    return pair[1] if pair is not None else None
 
 
 def start_user_session(user_session: Session) -> DashboardSummary:
@@ -95,11 +78,8 @@ def login_required(view_fn):
     def wrapped(*args, **kwargs):
         if get_current_session() is None:
             flash("Please sign in to continue.", "error")
-            if "auth.sign_in" in current_app.view_functions:
-                return redirect(url_for("auth.sign_in"))
-            return "Please sign in to continue.", 401
+            return redirect(url_for("auth.sign_in"))
         return view_fn(*args, **kwargs)
-
     return wrapped
 
 
@@ -108,20 +88,18 @@ def create_app(
     clock: Clock,
     secret_key: Optional[str] = None,
 ) -> Flask:
+    from views.routes.auth_routes import auth_bp
+    from views.routes.dashboard_routes import dashboard_bp
+    from views.routes.finance_routes import finance_bp
+    from views.routes.schedule_routes import schedule_bp
+    from views.routes.tasks_goals_routes import tasks_goals_bp
+
     views_dir = Path(__file__).resolve().parent
-    app = Flask(
-        __name__,
-        template_folder=str(views_dir / "templates"),
-        static_folder=str(views_dir / "static"),
-    )
+    app = Flask(__name__, template_folder=str(views_dir / "templates"), static_folder=str(views_dir / "static"))
     app.secret_key = secret_key or os.urandom(24)
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-    app.extensions["assistant"] = {
-        "controllers": dict(controllers),
-        "clock": clock,
-        "session_store": {},
-    }
+    app.extensions["assistant"] = {"controllers": dict(controllers), "clock": clock, "session_store": {}}
 
     @app.before_request
     def check_csrf_token():
@@ -147,26 +125,14 @@ def create_app(
                 current_user = auth_ctrl.get_profile(active)
             except (AuthorizationError, NotFoundError):
                 current_user = None
-        return {
-            "current_user": current_user,
-            "endpoints": current_app.view_functions,
-            "csrf_token": csrf_token,
-        }
+        return {"current_user": current_user, "endpoints": current_app.view_functions, "csrf_token": csrf_token}
 
     @app.errorhandler(NotFoundError)
     @app.errorhandler(AuthorizationError)
     def handle_access_error(_error):
         return "Access denied.", 403
 
-    for module_path, attr_name in _BLUEPRINT_TARGETS:
-        try:
-            module = importlib.import_module(module_path)
-        except ModuleNotFoundError as exc:
-            if exc.name == module_path:
-                continue
-            raise
-        blueprint = getattr(module, attr_name, None)
-        if blueprint is not None:
-            app.register_blueprint(blueprint)
+    for blueprint in (auth_bp, dashboard_bp, schedule_bp, tasks_goals_bp, finance_bp):
+        app.register_blueprint(blueprint)
 
     return app

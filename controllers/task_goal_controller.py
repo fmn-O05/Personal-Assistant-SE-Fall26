@@ -10,8 +10,6 @@ from models import Goal, NotFoundError, Session, Task, TaskPriority, TaskStatus
 
 
 class TaskGoalController(BaseController):
-    """Handles FR10-FR15: Task and Goal CRUD, status transitions, and progress updates."""
-
     def __init__(self, productivity_repo: ProductivityRepository) -> None:
         self._repo = productivity_repo
 
@@ -24,37 +22,29 @@ class TaskGoalController(BaseController):
         return task
 
     def list_tasks(self, session: Optional[Session]) -> list[Task]:
-        active = self.require_active_session(session)
-        return self._repo.list_tasks_by_owner(active.user_id)
+        return self._repo.list_tasks_by_owner(self.require_active_session(session).user_id)
 
-    def add_task(
-        self, session: Optional[Session], title: str, due_date: date, priority: TaskPriority | str,
-    ) -> Task:
-        active = self.require_active_session(session)
-        task = Task(uuid.uuid4().hex, active.user_id, title, due_date, priority)
+    def add_task(self, session: Optional[Session], title: str, due_date: date, priority: TaskPriority | str) -> Task:
+        task = Task(uuid.uuid4().hex, self.require_active_session(session).user_id, title, due_date, priority)
         self._repo.save_task(task)
         return task
 
     def edit_task(
-        self, session: Optional[Session], task_id: str, title: str, due_date: date,
-        priority: TaskPriority | str,
+        self, session: Optional[Session], task_id: str, title: str, due_date: date, priority: TaskPriority | str,
     ) -> Task:
         task = self._owned_task(session, task_id)
         task.edit_details(title, due_date, priority)
         self._repo.save_task(task)
         return task
 
-    def update_task_status(
-        self, session: Optional[Session], task_id: str, new_status: TaskStatus | str,
-    ) -> Task:
+    def update_task_status(self, session: Optional[Session], task_id: str, new_status: TaskStatus | str) -> Task:
         task = self._owned_task(session, task_id)
         task.update_status(new_status)
         self._repo.save_task(task)
         return task
 
     def delete_task(self, session: Optional[Session], task_id: str) -> None:
-        task = self._owned_task(session, task_id)
-        self._repo.delete_task(task.task_id)
+        self._repo.delete_task(self._owned_task(session, task_id).task_id)
 
     def _owned_goal(self, session: Optional[Session], goal_id: str) -> Goal:
         active = self.require_active_session(session)
@@ -65,14 +55,10 @@ class TaskGoalController(BaseController):
         return goal
 
     def list_goals(self, session: Optional[Session]) -> list[Goal]:
-        active = self.require_active_session(session)
-        return self._repo.list_goals_by_owner(active.user_id)
+        return self._repo.list_goals_by_owner(self.require_active_session(session).user_id)
 
-    def add_goal(
-        self, session: Optional[Session], title: str, target_date: Optional[date] = None,
-    ) -> Goal:
-        active = self.require_active_session(session)
-        goal = Goal(uuid.uuid4().hex, active.user_id, title, target_date)
+    def add_goal(self, session: Optional[Session], title: str, target_date: Optional[date] = None) -> Goal:
+        goal = Goal(uuid.uuid4().hex, self.require_active_session(session).user_id, title, target_date)
         self._repo.save_goal(goal)
         return goal
 
@@ -84,14 +70,11 @@ class TaskGoalController(BaseController):
         self._repo.save_goal(goal)
         return goal
 
-    def update_goal_progress(
-        self, session: Optional[Session], goal_id: str, progress: int,
-    ) -> Goal:
+    def update_goal_progress(self, session: Optional[Session], goal_id: str, progress: int) -> Goal:
         goal = self._owned_goal(session, goal_id)
         goal.update_progress(progress)
         self._repo.save_goal(goal)
         return goal
 
     def delete_goal(self, session: Optional[Session], goal_id: str) -> None:
-        goal = self._owned_goal(session, goal_id)
-        self._repo.delete_goal(goal.goal_id)
+        self._repo.delete_goal(self._owned_goal(session, goal_id).goal_id)

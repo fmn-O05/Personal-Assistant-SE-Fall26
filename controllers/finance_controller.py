@@ -12,16 +12,12 @@ from models import Budget, BudgetAlert, Expense, NotFoundError, Session, Validat
 
 
 class FinanceController(BaseController):
-    """Handles FR20-FR24: EGP budget/expense CRUD and threshold/over-budget alerts."""
-
     def __init__(self, finance_repo: FinanceRepository, clock: Clock) -> None:
         self._finance_repo = finance_repo
         self._clock = clock
 
     def _transaction(self):
-        if hasattr(self._finance_repo, "transaction"):
-            return self._finance_repo.transaction()
-        return nullcontext()
+        return self._finance_repo.transaction() if hasattr(self._finance_repo, "transaction") else nullcontext()
 
     def _get_budget(self, session: Session, budget_id: str) -> Budget:
         budget = self._finance_repo.get_budget(budget_id)
@@ -41,24 +37,16 @@ class FinanceController(BaseController):
         session = self.require_active_session(session)
         budgets = self._finance_repo.list_budgets_by_owner(session.user_id)
         expenses = self._finance_repo.list_expenses_by_owner(session.user_id)
-        result = []
-        for budget in budgets:
-            result.append({
-                "budget": budget,
-                "total_spent": budget.calculate_total(expenses),
-                "remaining": budget.get_remaining(expenses),
-            })
-        return result
+        return [
+            {"budget": b, "total_spent": b.calculate_total(expenses), "remaining": b.get_remaining(expenses)}
+            for b in budgets
+        ]
 
     def _save_budget(self, budget: Budget) -> tuple[Budget, list[BudgetAlert]]:
         for other in self._finance_repo.list_budgets_by_owner(budget.owner_id):
             if budget.overlaps_with(other):
-                raise ValidationError({
-                    "category": "Overlapping budget already exists for this category and date range."
-                })
-
-        expenses = self._finance_repo.list_expenses_by_owner(budget.owner_id)
-        alerts = budget.evaluate_alerts(expenses)
+                raise ValidationError({"category": "Overlapping budget already exists for this category and date range."})
+        alerts = budget.evaluate_alerts(self._finance_repo.list_expenses_by_owner(budget.owner_id))
         self._finance_repo.save_budget(budget)
         return budget, alerts
 
@@ -68,8 +56,7 @@ class FinanceController(BaseController):
     ) -> tuple[Budget, list[BudgetAlert]]:
         session = self.require_active_session(session)
         with self._transaction():
-            budget = Budget(uuid.uuid4().hex, session.user_id, amount, start_date,
-                            end_date, threshold_percent, category)
+            budget = Budget(uuid.uuid4().hex, session.user_id, amount, start_date, end_date, threshold_percent, category)
             return self._save_budget(budget)
 
     def edit_budget(
@@ -83,19 +70,15 @@ class FinanceController(BaseController):
             return self._save_budget(budget)
 
     def delete_budget(self, session: Optional[Session], budget_id: str) -> None:
-        session = self.require_active_session(session)
-        budget = self._get_budget(session, budget_id)
-        self._finance_repo.delete_budget(budget.budget_id)
+        self._finance_repo.delete_budget(self._get_budget(self.require_active_session(session), budget_id).budget_id)
 
     def list_expenses(self, session: Optional[Session]) -> list[Expense]:
-        session = self.require_active_session(session)
-        return self._finance_repo.list_expenses_by_owner(session.user_id)
+        return self._finance_repo.list_expenses_by_owner(self.require_active_session(session).user_id)
 
     def _update_alerts(self, owner_id: str) -> list[BudgetAlert]:
-        # Moving an expense can affect both its old and new budgets.
         budgets = self._finance_repo.list_budgets_by_owner(owner_id)
         expenses = self._finance_repo.list_expenses_by_owner(owner_id)
-        alerts = []
+        alerts: list[BudgetAlert] = []
         for budget in budgets:
             alerts.extend(budget.evaluate_alerts(expenses))
             self._finance_repo.save_budget(budget)
@@ -107,8 +90,7 @@ class FinanceController(BaseController):
     ) -> tuple[Expense, list[BudgetAlert]]:
         session = self.require_active_session(session)
         with self._transaction():
-            expense = Expense(uuid.uuid4().hex, session.user_id, amount, expense_date,
-                              category, description, today=self._clock.today())
+            expense = Expense(uuid.uuid4().hex, session.user_id, amount, expense_date, category, description, today=self._clock.today())
             self._finance_repo.save_expense(expense)
             return expense, self._update_alerts(session.user_id)
 
@@ -126,6 +108,5 @@ class FinanceController(BaseController):
     def delete_expense(self, session: Optional[Session], expense_id: str) -> None:
         session = self.require_active_session(session)
         with self._transaction():
-            expense = self._get_expense(session, expense_id)
-            self._finance_repo.delete_expense(expense.expense_id)
+            self._finance_repo.delete_expense(self._get_expense(session, expense_id).expense_id)
             self._update_alerts(session.user_id)

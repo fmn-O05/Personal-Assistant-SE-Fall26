@@ -132,7 +132,6 @@ def filter_financial():
     end_dt: Optional[date] = None
 
     if not all_dates:
-        # Unchecking "All dates" with blank date fields restores the current month defaults.
         if not form_data["start_date"].strip() and not form_data["end_date"].strip():
             start_dt, end_dt = current_month_bounds(get_clock().today())
         else:

@@ -29,16 +29,3 @@ class Pbkdf2PasswordHasher(PasswordHasher):
             self._iterations,
         ).hex()
         return hmac.compare_digest(expected, password_hash)
-
-
-class FastTestHasher(PasswordHasher):
-    """Lightweight salted SHA-256 hasher to keep unit/acceptance tests fast."""
-
-    def hash_password(self, plain_password: str) -> tuple[str, str]:
-        salt = os.urandom(8).hex()
-        digest = hashlib.sha256(f"{salt}:{plain_password}".encode("utf-8")).hexdigest()
-        return digest, salt
-
-    def verify(self, plain_password: str, password_hash: str, password_salt: str) -> bool:
-        expected = hashlib.sha256(f"{password_salt}:{plain_password}".encode("utf-8")).hexdigest()
-        return hmac.compare_digest(expected, password_hash)

@@ -12,25 +12,10 @@ from views.web_app import get_controllers, get_current_session, login_required
 schedule_bp = Blueprint("schedule", __name__)
 
 
-def _parse_datetime(raw: str, field: str, label: str, errors: dict[str, str]) -> Optional[datetime]:
-    if not raw or not raw.strip():
-        errors[field] = f"{label} is required."
-        return None
-    try:
-        parsed = datetime.fromisoformat(raw.strip())
-    except ValueError:
-        errors[field] = f"Enter a valid {label.lower()}."
-        return None
-    if parsed.tzinfo is not None:
-        errors[field] = f"Enter a valid local {label.lower()}."
-        return None
-    return parsed
-
-
-def _parse_optional_datetime(
-    raw: Optional[str], field: str, label: str, errors: dict[str, str]
-) -> Optional[datetime]:
+def _parse_dt(raw: Optional[str], field: str, label: str, errors: dict[str, str], required: bool = True) -> Optional[datetime]:
     if raw is None or not raw.strip():
+        if required:
+            errors[field] = f"{label} is required."
         return None
     try:
         parsed = datetime.fromisoformat(raw.strip())
@@ -44,17 +29,15 @@ def _parse_optional_datetime(
 
 
 def _is_confirmed_conflict(form) -> bool:
-    """Confirm overlap only when the submitted times still match the warned times."""
     if form.get("action") != "confirm":
         return False
     conf_start = form.get("confirmed_start_time", "")
     conf_end = form.get("confirmed_end_time", "")
-    if not conf_start or not conf_end:
-        return False
-    return (
-        form.get("start_time", "") == conf_start
-        and form.get("end_time", "") == conf_end
-    )
+    return bool(conf_start and conf_end and form.get("start_time", "") == conf_start and form.get("end_time", "") == conf_end)
+
+
+def _flash_due(ev) -> None:
+    flash(f"Reminder: '{ev.title}' starts at {ev.start_time.strftime('%Y-%m-%d %H:%M')}.", "reminder")
 
 
 def _render_schedule(
@@ -70,23 +53,13 @@ def _render_schedule(
 ):
     active = get_current_session()
     controllers = get_controllers()
-    appt_ctrl = controllers["appointment"]
-    event_ctrl = controllers["event"]
-
-    for ev in event_ctrl.check_due_reminders(active):
-        flash(
-            f"Reminder: '{ev.title}' starts at {ev.start_time.strftime('%Y-%m-%d %H:%M')}.",
-            "reminder",
-        )
-
-    appointments = appt_ctrl.list_appointments(active)
-    events = event_ctrl.list_events(active)
-
+    for ev in controllers["event"].check_due_reminders(active):
+        _flash_due(ev)
     return (
         render_template(
             "schedule.html",
-            appointments=appointments,
-            events=events,
+            appointments=controllers["appointment"].list_appointments(active),
+            events=controllers["event"].list_events(active),
             reminder_options=[opt.value for opt in ReminderOption],
             appt_errors=appt_errors or {},
             appt_form=appt_form or {},
@@ -100,6 +73,73 @@ def _render_schedule(
     )
 
 
+def _save_appointment(item_id: Optional[str] = None):
+    if request.form.get("action", "save") == "cancel":
+        flash("Appointment update cancelled." if item_id else "Appointment creation cancelled.", "success")
+        return redirect(url_for("schedule.index"))
+    form_data = {
+        "title": request.form.get("title", ""),
+        "start_time": request.form.get("start_time", ""),
+        "end_time": request.form.get("end_time", ""),
+    }
+    errors: dict[str, str] = {}
+    start_dt = _parse_dt(form_data["start_time"], "start_time", "Start time", errors)
+    end_dt = _parse_dt(form_data["end_time"], "end_time", "End time", errors)
+    if errors or start_dt is None or end_dt is None:
+        if not form_data["title"].strip():
+            errors["title"] = "Title cannot be blank."
+        return _render_schedule(appt_errors=errors, appt_form=form_data, appt_edit_id=item_id, status_code=422)
+    ctrl = get_controllers()["appointment"]
+    confirm = _is_confirmed_conflict(request.form)
+    try:
+        if item_id is None:
+            ctrl.add_appointment(get_current_session(), form_data["title"], start_dt, end_dt, confirm_conflict=confirm)
+            flash("Appointment saved.", "success")
+        else:
+            ctrl.edit_appointment(get_current_session(), item_id, form_data["title"], start_dt, end_dt, confirm_conflict=confirm)
+            flash("Appointment updated.", "success")
+        return redirect(url_for("schedule.index"))
+    except (NotFoundError, AuthorizationError):
+        flash("Access denied.", "error")
+        return redirect(url_for("schedule.index"))
+    except ValidationError as exc:
+        return _render_schedule(appt_errors=exc.field_errors, appt_form=form_data, appt_edit_id=item_id, status_code=422)
+    except ConflictError as exc:
+        return _render_schedule(appt_form=form_data, appt_conflicts=exc.conflicts, appt_edit_id=item_id, status_code=409)
+
+
+def _save_event(item_id: Optional[str] = None):
+    form_data = {
+        "title": request.form.get("title", ""),
+        "start_time": request.form.get("start_time", ""),
+        "end_time": request.form.get("end_time", ""),
+        "reminder_option": request.form.get("reminder_option", ReminderOption.NONE.value),
+    }
+    errors: dict[str, str] = {}
+    start_dt = _parse_dt(form_data["start_time"], "start_time", "Start time", errors)
+    end_dt = _parse_dt(form_data["end_time"], "end_time", "End time", errors, required=False)
+    if errors or start_dt is None:
+        if not form_data["title"].strip():
+            errors["title"] = "Title cannot be blank."
+        return _render_schedule(event_errors=errors, event_form=form_data, event_edit_id=item_id, status_code=422)
+    ctrl = get_controllers()["event"]
+    try:
+        if item_id is None:
+            _, due_event = ctrl.add_event(get_current_session(), form_data["title"], start_dt, end_dt, form_data["reminder_option"])
+            flash("Event saved.", "success")
+        else:
+            _, due_event = ctrl.edit_event(get_current_session(), item_id, form_data["title"], start_dt, end_dt, form_data["reminder_option"])
+            flash("Event updated.", "success")
+        if due_event is not None:
+            _flash_due(due_event)
+        return redirect(url_for("schedule.index"))
+    except (NotFoundError, AuthorizationError):
+        flash("Access denied.", "error")
+        return redirect(url_for("schedule.index"))
+    except ValidationError as exc:
+        return _render_schedule(event_errors=exc.field_errors, event_form=form_data, event_edit_id=item_id, status_code=422)
+
+
 @schedule_bp.get("/schedule")
 @login_required
 def index():
@@ -109,119 +149,34 @@ def index():
     event_edit_id = request.args.get("edit_event") or None
     appt_form: dict[str, str] = {}
     event_form: dict[str, str] = {}
-
     try:
         if appt_edit_id:
-            appt = controllers["appointment"].get_appointment(active, appt_edit_id)
-            appt_form = {
-                "title": appt.title,
-                "start_time": appt.start_time.strftime("%Y-%m-%dT%H:%M"),
-                "end_time": appt.end_time.strftime("%Y-%m-%dT%H:%M"),
-            }
+            a = controllers["appointment"].get_appointment(active, appt_edit_id)
+            appt_form = {"title": a.title, "start_time": a.start_time.strftime("%Y-%m-%dT%H:%M"), "end_time": a.end_time.strftime("%Y-%m-%dT%H:%M")}
         if event_edit_id:
-            ev = controllers["event"].get_event(active, event_edit_id)
+            e = controllers["event"].get_event(active, event_edit_id)
             event_form = {
-                "title": ev.title,
-                "start_time": ev.start_time.strftime("%Y-%m-%dT%H:%M"),
-                "end_time": ev.end_time.strftime("%Y-%m-%dT%H:%M") if ev.end_time else "",
-                "reminder_option": ev.reminder.option.value if ev.reminder else ReminderOption.NONE.value,
+                "title": e.title,
+                "start_time": e.start_time.strftime("%Y-%m-%dT%H:%M"),
+                "end_time": e.end_time.strftime("%Y-%m-%dT%H:%M") if e.end_time else "",
+                "reminder_option": e.reminder.option.value if e.reminder else ReminderOption.NONE.value,
             }
     except (NotFoundError, AuthorizationError):
         flash("Access denied.", "error")
         return redirect(url_for("schedule.index"))
-
-    return _render_schedule(
-        appt_form=appt_form,
-        appt_edit_id=appt_edit_id,
-        event_form=event_form,
-        event_edit_id=event_edit_id,
-    )
+    return _render_schedule(appt_form=appt_form, appt_edit_id=appt_edit_id, event_form=event_form, event_edit_id=event_edit_id)
 
 
 @schedule_bp.post("/appointments/add")
 @login_required
 def add_appointment():
-    if request.form.get("action", "save") == "cancel":
-        flash("Appointment creation cancelled.", "success")
-        return redirect(url_for("schedule.index"))
-
-    form_data = {
-        "title": request.form.get("title", ""),
-        "start_time": request.form.get("start_time", ""),
-        "end_time": request.form.get("end_time", ""),
-    }
-    errors: dict[str, str] = {}
-    start_dt = _parse_datetime(form_data["start_time"], "start_time", "Start time", errors)
-    end_dt = _parse_datetime(form_data["end_time"], "end_time", "End time", errors)
-
-    if errors or start_dt is None or end_dt is None:
-        if not form_data["title"].strip():
-            errors["title"] = "Title cannot be blank."
-        return _render_schedule(appt_errors=errors, appt_form=form_data, status_code=422)
-
-    confirm_conflict = _is_confirmed_conflict(request.form)
-    try:
-        get_controllers()["appointment"].add_appointment(
-            get_current_session(),
-            title=form_data["title"],
-            start_time=start_dt,
-            end_time=end_dt,
-            confirm_conflict=confirm_conflict,
-        )
-        flash("Appointment saved.", "success")
-        return redirect(url_for("schedule.index"))
-    except ValidationError as exc:
-        return _render_schedule(appt_errors=exc.field_errors, appt_form=form_data, status_code=422)
-    except ConflictError as exc:
-        return _render_schedule(appt_form=form_data, appt_conflicts=exc.conflicts, status_code=409)
+    return _save_appointment()
 
 
 @schedule_bp.post("/appointments/<item_id>/edit")
 @login_required
 def edit_appointment(item_id: str):
-    if request.form.get("action", "save") == "cancel":
-        flash("Appointment update cancelled.", "success")
-        return redirect(url_for("schedule.index"))
-
-    form_data = {
-        "title": request.form.get("title", ""),
-        "start_time": request.form.get("start_time", ""),
-        "end_time": request.form.get("end_time", ""),
-    }
-    errors: dict[str, str] = {}
-    start_dt = _parse_datetime(form_data["start_time"], "start_time", "Start time", errors)
-    end_dt = _parse_datetime(form_data["end_time"], "end_time", "End time", errors)
-
-    if errors or start_dt is None or end_dt is None:
-        if not form_data["title"].strip():
-            errors["title"] = "Title cannot be blank."
-        return _render_schedule(
-            appt_errors=errors, appt_form=form_data, appt_edit_id=item_id, status_code=422
-        )
-
-    confirm_conflict = _is_confirmed_conflict(request.form)
-    try:
-        get_controllers()["appointment"].edit_appointment(
-            get_current_session(),
-            item_id=item_id,
-            title=form_data["title"],
-            start_time=start_dt,
-            end_time=end_dt,
-            confirm_conflict=confirm_conflict,
-        )
-        flash("Appointment updated.", "success")
-        return redirect(url_for("schedule.index"))
-    except (NotFoundError, AuthorizationError):
-        flash("Access denied.", "error")
-        return redirect(url_for("schedule.index"))
-    except ValidationError as exc:
-        return _render_schedule(
-            appt_errors=exc.field_errors, appt_form=form_data, appt_edit_id=item_id, status_code=422
-        )
-    except ConflictError as exc:
-        return _render_schedule(
-            appt_form=form_data, appt_conflicts=exc.conflicts, appt_edit_id=item_id, status_code=409
-        )
+    return _save_appointment(item_id)
 
 
 @schedule_bp.post("/appointments/<item_id>/delete")
@@ -238,83 +193,13 @@ def delete_appointment(item_id: str):
 @schedule_bp.post("/events/add")
 @login_required
 def add_event():
-    form_data = {
-        "title": request.form.get("title", ""),
-        "start_time": request.form.get("start_time", ""),
-        "end_time": request.form.get("end_time", ""),
-        "reminder_option": request.form.get("reminder_option", ReminderOption.NONE.value),
-    }
-    errors: dict[str, str] = {}
-    start_dt = _parse_datetime(form_data["start_time"], "start_time", "Start time", errors)
-    end_dt = _parse_optional_datetime(form_data["end_time"], "end_time", "End time", errors)
-
-    if errors or start_dt is None:
-        if not form_data["title"].strip():
-            errors["title"] = "Title cannot be blank."
-        return _render_schedule(event_errors=errors, event_form=form_data, status_code=422)
-
-    try:
-        _, due_event = get_controllers()["event"].add_event(
-            get_current_session(),
-            title=form_data["title"],
-            start_time=start_dt,
-            end_time=end_dt,
-            reminder_option=form_data["reminder_option"],
-        )
-        flash("Event saved.", "success")
-        if due_event is not None:
-            flash(
-                f"Reminder: '{due_event.title}' starts at {due_event.start_time.strftime('%Y-%m-%d %H:%M')}.",
-                "reminder",
-            )
-        return redirect(url_for("schedule.index"))
-    except ValidationError as exc:
-        return _render_schedule(event_errors=exc.field_errors, event_form=form_data, status_code=422)
+    return _save_event()
 
 
 @schedule_bp.post("/events/<item_id>/edit")
 @login_required
 def edit_event(item_id: str):
-    form_data = {
-        "title": request.form.get("title", ""),
-        "start_time": request.form.get("start_time", ""),
-        "end_time": request.form.get("end_time", ""),
-        "reminder_option": request.form.get("reminder_option", ReminderOption.NONE.value),
-    }
-    errors: dict[str, str] = {}
-    start_dt = _parse_datetime(form_data["start_time"], "start_time", "Start time", errors)
-    end_dt = _parse_optional_datetime(form_data["end_time"], "end_time", "End time", errors)
-
-    if errors or start_dt is None:
-        if not form_data["title"].strip():
-            errors["title"] = "Title cannot be blank."
-        return _render_schedule(
-            event_errors=errors, event_form=form_data, event_edit_id=item_id, status_code=422
-        )
-
-    try:
-        _, due_event = get_controllers()["event"].edit_event(
-            get_current_session(),
-            item_id=item_id,
-            title=form_data["title"],
-            start_time=start_dt,
-            end_time=end_dt,
-            reminder_option=form_data["reminder_option"],
-        )
-        flash("Event updated.", "success")
-        if due_event is not None:
-            flash(
-                f"Reminder: '{due_event.title}' starts at {due_event.start_time.strftime('%Y-%m-%d %H:%M')}.",
-                "reminder",
-            )
-        return redirect(url_for("schedule.index"))
-    except (NotFoundError, AuthorizationError):
-        flash("Access denied.", "error")
-        return redirect(url_for("schedule.index"))
-    except ValidationError as exc:
-        return _render_schedule(
-            event_errors=exc.field_errors, event_form=form_data, event_edit_id=item_id, status_code=422
-        )
+    return _save_event(item_id)
 
 
 @schedule_bp.post("/events/<item_id>/delete")
@@ -333,14 +218,8 @@ def api_due_reminders():
     active = get_current_session()
     if active is None:
         return jsonify({"reminders": []}), 200
-
-    due_events = get_controllers()["event"].check_due_reminders(active)
     payload = [
-        {
-            "event_id": ev.item_id,
-            "title": ev.title,
-            "start_time": ev.start_time.strftime("%Y-%m-%d %H:%M"),
-        }
-        for ev in due_events
+        {"event_id": ev.item_id, "title": ev.title, "start_time": ev.start_time.strftime("%Y-%m-%d %H:%M")}
+        for ev in get_controllers()["event"].check_due_reminders(active)
     ]
     return jsonify({"reminders": payload}), 200

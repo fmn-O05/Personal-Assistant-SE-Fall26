@@ -13,151 +13,83 @@ from models.task import Task
 
 class UserRepository(ABC):
     @abstractmethod
-    def get_by_id(self, user_id: str) -> Optional[User]:
-        raise NotImplementedError
-
+    def get_by_id(self, user_id: str) -> Optional[User]: ...
     @abstractmethod
-    def get_by_email(self, email: str) -> Optional[User]:
-        raise NotImplementedError
-
+    def get_by_email(self, email: str) -> Optional[User]: ...
     @abstractmethod
-    def save_user(self, user: User) -> None:
-        raise NotImplementedError
+    def save_user(self, user: User) -> None: ...
 
 
 class ScheduleRepository(ABC):
-    """Contract for appointments, events, and 0..1 attached event reminders.
-
-    Implementations must sync event.reminder inside save_event (upsert via ON CONFLICT(event_id),
-    or delete any prior reminder row when None) and hydrate event.reminder in get_event and
-    list_events_by_owner. save_reminder upserts directly (used when marking delivered=True).
-    delete_event deletes the event row and relies on ON DELETE CASCADE to remove its reminder.
-    """
-
     @abstractmethod
-    def save_appointment(self, appointment: Appointment) -> None:
-        raise NotImplementedError
-
+    def save_appointment(self, appointment: Appointment) -> None: ...
     @abstractmethod
-    def get_appointment(self, item_id: str) -> Optional[Appointment]:
-        raise NotImplementedError
-
+    def get_appointment(self, item_id: str) -> Optional[Appointment]: ...
     @abstractmethod
-    def list_appointments_by_owner(self, owner_id: str) -> list[Appointment]:
-        raise NotImplementedError
-
+    def list_appointments_by_owner(self, owner_id: str) -> list[Appointment]: ...
     @abstractmethod
-    def delete_appointment(self, item_id: str) -> None:
-        raise NotImplementedError
-
+    def delete_appointment(self, item_id: str) -> None: ...
     @abstractmethod
-    def save_event(self, event: Event) -> None:
-        raise NotImplementedError
-
+    def save_event(self, event: Event) -> None: ...
     @abstractmethod
-    def get_event(self, item_id: str) -> Optional[Event]:
-        raise NotImplementedError
-
+    def get_event(self, item_id: str) -> Optional[Event]: ...
     @abstractmethod
-    def list_events_by_owner(self, owner_id: str) -> list[Event]:
-        raise NotImplementedError
-
+    def list_events_by_owner(self, owner_id: str) -> list[Event]: ...
     @abstractmethod
-    def delete_event(self, item_id: str) -> None:
-        raise NotImplementedError
-
+    def delete_event(self, item_id: str) -> None: ...
     @abstractmethod
-    def save_reminder(self, reminder: Reminder) -> None:
-        raise NotImplementedError
-
+    def save_reminder(self, reminder: Reminder) -> None: ...
     @abstractmethod
-    def delete_reminder_for_event(self, event_id: str) -> None:
-        raise NotImplementedError
+    def delete_reminder_for_event(self, event_id: str) -> None: ...
 
 
 class ProductivityRepository(ABC):
     @abstractmethod
-    def save_task(self, task: Task) -> None:
-        raise NotImplementedError
-
+    def save_task(self, task: Task) -> None: ...
     @abstractmethod
-    def get_task(self, task_id: str) -> Optional[Task]:
-        raise NotImplementedError
-
+    def get_task(self, task_id: str) -> Optional[Task]: ...
     @abstractmethod
-    def list_tasks_by_owner(self, owner_id: str) -> list[Task]:
-        raise NotImplementedError
-
+    def list_tasks_by_owner(self, owner_id: str) -> list[Task]: ...
     @abstractmethod
-    def delete_task(self, task_id: str) -> None:
-        raise NotImplementedError
-
+    def delete_task(self, task_id: str) -> None: ...
     @abstractmethod
-    def save_goal(self, goal: Goal) -> None:
-        raise NotImplementedError
-
+    def save_goal(self, goal: Goal) -> None: ...
     @abstractmethod
-    def get_goal(self, goal_id: str) -> Optional[Goal]:
-        raise NotImplementedError
-
+    def get_goal(self, goal_id: str) -> Optional[Goal]: ...
     @abstractmethod
-    def list_goals_by_owner(self, owner_id: str) -> list[Goal]:
-        raise NotImplementedError
-
+    def list_goals_by_owner(self, owner_id: str) -> list[Goal]: ...
     @abstractmethod
-    def delete_goal(self, goal_id: str) -> None:
-        raise NotImplementedError
+    def delete_goal(self, goal_id: str) -> None: ...
 
 
 class FinanceRepository(ABC):
     @abstractmethod
-    def save_budget(self, budget: Budget) -> None:
-        raise NotImplementedError
-
+    def save_budget(self, budget: Budget) -> None: ...
     @abstractmethod
-    def get_budget(self, budget_id: str) -> Optional[Budget]:
-        raise NotImplementedError
-
+    def get_budget(self, budget_id: str) -> Optional[Budget]: ...
     @abstractmethod
-    def list_budgets_by_owner(self, owner_id: str) -> list[Budget]:
-        raise NotImplementedError
-
+    def list_budgets_by_owner(self, owner_id: str) -> list[Budget]: ...
     @abstractmethod
-    def delete_budget(self, budget_id: str) -> None:
-        raise NotImplementedError
-
+    def delete_budget(self, budget_id: str) -> None: ...
     @abstractmethod
-    def save_expense(self, expense: Expense) -> None:
-        raise NotImplementedError
-
+    def save_expense(self, expense: Expense) -> None: ...
     @abstractmethod
-    def get_expense(self, expense_id: str) -> Optional[Expense]:
-        raise NotImplementedError
-
+    def get_expense(self, expense_id: str) -> Optional[Expense]: ...
     @abstractmethod
-    def list_expenses_by_owner(self, owner_id: str) -> list[Expense]:
-        raise NotImplementedError
-
+    def list_expenses_by_owner(self, owner_id: str) -> list[Expense]: ...
     @abstractmethod
-    def delete_expense(self, expense_id: str) -> None:
-        raise NotImplementedError
+    def delete_expense(self, expense_id: str) -> None: ...
 
 
 class PasswordHasher(ABC):
     @abstractmethod
-    def hash_password(self, plain_password: str) -> tuple[str, str]:
-        raise NotImplementedError
-
+    def hash_password(self, plain_password: str) -> tuple[str, str]: ...
     @abstractmethod
-    def verify(self, plain_password: str, password_hash: str, password_salt: str) -> bool:
-        raise NotImplementedError
+    def verify(self, plain_password: str, password_hash: str, password_salt: str) -> bool: ...
 
 
 class Clock(ABC):
     @abstractmethod
-    def now(self) -> datetime:
-        raise NotImplementedError
-
+    def now(self) -> datetime: ...
     @abstractmethod
-    def today(self) -> date:
-        raise NotImplementedError
+    def today(self) -> date: ...
