@@ -26,7 +26,7 @@ def _validate_reminder_option(option: ReminderOption | str, errors: dict[str, st
 
 
 class EventController(BaseController):
-    """Handles FR10-FR11: Event CRUD, optional reminders, and due reminder delivery."""
+    """Handles FR16-FR19: Event CRUD, optional reminders, and due reminder delivery."""
 
     def __init__(self, schedule_repo: ScheduleRepository, clock: Clock) -> None:
         self._schedule_repo = schedule_repo

@@ -28,6 +28,19 @@ def _parse_reminder_option(value, errors: dict[str, str]) -> Optional[ReminderOp
     return None
 
 
+def _is_local_datetime(value: object) -> bool:
+    return isinstance(value, datetime) and value.tzinfo is None
+
+
+def _compute_scheduled_time(event_start: datetime, option: ReminderOption) -> datetime:
+    try:
+        return event_start - _REMINDER_OFFSETS[option]
+    except OverflowError:
+        raise ValidationError(
+            {"start_time": "Event start time is out of valid range for a reminder."}
+        ) from None
+
+
 class ScheduleItem(ABC):
     def __init__(
         self,
@@ -53,8 +66,8 @@ class ScheduleItem(ABC):
             cleaned_title = validate_non_blank(title, "title", "Title")
         except ValidationError as exc:
             errors.update(exc.field_errors)
-        if not isinstance(start_time, datetime):
-            errors["start_time"] = "Start time is required."
+        if not _is_local_datetime(start_time):
+            errors["start_time"] = "Enter a valid local start time."
 
         if errors:
             raise ValidationError(errors)
@@ -115,11 +128,11 @@ class Appointment(ScheduleItem):
         except ValidationError as exc:
             errors.update(exc.field_errors)
 
-        if not isinstance(start_time, datetime):
-            errors["start_time"] = "Start time is required."
-        if not isinstance(end_time, datetime):
-            errors["end_time"] = "End time is required."
-        elif isinstance(start_time, datetime) and end_time <= start_time:
+        if not _is_local_datetime(start_time):
+            errors["start_time"] = "Enter a valid local start time."
+        if not _is_local_datetime(end_time):
+            errors["end_time"] = "Enter a valid local end time."
+        elif _is_local_datetime(start_time) and end_time <= start_time:
             errors["end_time"] = "End time must be after start time."
 
         if errors:
@@ -143,11 +156,11 @@ class Appointment(ScheduleItem):
         except ValidationError as exc:
             errors.update(exc.field_errors)
 
-        if not isinstance(start_time, datetime):
-            errors["start_time"] = "Start time is required."
-        if not isinstance(end_time, datetime):
-            errors["end_time"] = "End time is required."
-        elif isinstance(start_time, datetime) and end_time <= start_time:
+        if not _is_local_datetime(start_time):
+            errors["start_time"] = "Enter a valid local start time."
+        if not _is_local_datetime(end_time):
+            errors["end_time"] = "Enter a valid local end time."
+        elif _is_local_datetime(start_time) and end_time <= start_time:
             errors["end_time"] = "End time must be after start time."
 
         if errors:
@@ -196,12 +209,15 @@ class Reminder:
         computed_schedule: Optional[datetime] = None
         if parsed_option is not None and parsed_option != ReminderOption.NONE:
             if scheduled_time is not None:
-                if not isinstance(scheduled_time, datetime):
-                    errors["scheduled_time"] = "Scheduled time must be a valid datetime."
+                if not _is_local_datetime(scheduled_time):
+                    errors["scheduled_time"] = "Scheduled time must be a valid local datetime."
                 else:
                     computed_schedule = scheduled_time
-            elif isinstance(event_start, datetime):
-                computed_schedule = event_start - _REMINDER_OFFSETS[parsed_option]
+            elif _is_local_datetime(event_start):
+                try:
+                    computed_schedule = _compute_scheduled_time(event_start, parsed_option)
+                except ValidationError as exc:
+                    errors.update(exc.field_errors)
             else:
                 errors["event_start"] = "Event start time is required to schedule a reminder."
 
@@ -253,17 +269,19 @@ class Reminder:
     def reschedule(self, event_start: datetime, option: ReminderOption | str) -> None:
         errors: dict[str, str] = {}
         parsed_option = _parse_reminder_option(option, errors)
-        if not isinstance(event_start, datetime):
-            errors["event_start"] = "Event start time must be a valid datetime."
+        if not _is_local_datetime(event_start):
+            errors["event_start"] = "Event start time must be a valid local datetime."
         if errors or parsed_option is None:
             raise ValidationError(errors)
 
-        self._option = parsed_option
         if parsed_option == ReminderOption.NONE:
+            self._option = parsed_option
             self._scheduled_time = None
             self._delivered = False
         else:
-            self._scheduled_time = event_start - _REMINDER_OFFSETS[parsed_option]
+            new_schedule = _compute_scheduled_time(event_start, parsed_option)
+            self._option = parsed_option
+            self._scheduled_time = new_schedule
             self._delivered = False
 
     def cancel(self) -> None:
@@ -300,12 +318,12 @@ class Event(ScheduleItem):
         except ValidationError as exc:
             errors.update(exc.field_errors)
 
-        if not isinstance(start_time, datetime):
-            errors["start_time"] = "Start time is required."
+        if not _is_local_datetime(start_time):
+            errors["start_time"] = "Enter a valid local start time."
         if end_time is not None:
-            if not isinstance(end_time, datetime):
-                errors["end_time"] = "End time must be a valid datetime."
-            elif isinstance(start_time, datetime) and end_time <= start_time:
+            if not _is_local_datetime(end_time):
+                errors["end_time"] = "Enter a valid local end time."
+            elif _is_local_datetime(start_time) and end_time <= start_time:
                 errors["end_time"] = "End time must be after start time."
         if reminder is not None:
             if not isinstance(reminder, Reminder):
@@ -347,12 +365,12 @@ class Event(ScheduleItem):
         except ValidationError as exc:
             errors.update(exc.field_errors)
 
-        if not isinstance(start_time, datetime):
-            errors["start_time"] = "Start time is required."
+        if not _is_local_datetime(start_time):
+            errors["start_time"] = "Enter a valid local start time."
         if end_time is not None:
-            if not isinstance(end_time, datetime):
-                errors["end_time"] = "End time must be a valid datetime."
-            elif isinstance(start_time, datetime) and end_time <= start_time:
+            if not _is_local_datetime(end_time):
+                errors["end_time"] = "Enter a valid local end time."
+            elif _is_local_datetime(start_time) and end_time <= start_time:
                 errors["end_time"] = "End time must be after start time."
 
         if errors:
@@ -384,7 +402,7 @@ class Event(ScheduleItem):
             self.cancel_reminder()
             return None
 
-        expected_scheduled = self._start_time - _REMINDER_OFFSETS[parsed_option]
+        expected_scheduled = _compute_scheduled_time(self._start_time, parsed_option)
         if (
             self._reminder is not None
             and self._reminder.option == parsed_option

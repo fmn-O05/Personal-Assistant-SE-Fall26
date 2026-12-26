@@ -1,15 +1,10 @@
-"""Account forms. The app factory owns sessions and controller instances."""
-from secrets import compare_digest, token_urlsafe
-
+"""Account forms. The app factory owns sessions, CSRF checks, and controller instances."""
 from flask import (
-    Blueprint, abort, flash, redirect, render_template, request,
-    session, url_for,
+    Blueprint, flash, redirect, render_template, request, session, url_for,
 )
 
-from models.enums import Currency, Role
-from models.exceptions import (
-    AuthenticationError, ValidationError,
-)
+from models.enums import Role
+from models.exceptions import AuthenticationError, ValidationError
 from views.web_app import (
     end_user_session, get_controllers, get_current_session, login_required,
     start_user_session,
@@ -18,40 +13,13 @@ from views.web_app import (
 auth_bp = Blueprint("auth", __name__)
 
 
-def csrf_token():
-    if "_csrf" not in session:
-        session["_csrf"] = token_urlsafe(32)
-    return session["_csrf"]
-
-
-@auth_bp.app_context_processor
-def layout():
-    return {"csrf_token": csrf_token}
-
-
-@auth_bp.before_app_request
-def check_form_token():
-    if request.method != "POST" or request.blueprint not in {"auth", "tasks_goals"}:
-        return
-    token = request.form.get("_csrf", "")
-    if not token or not token.isascii() or not compare_digest(token, session.get("_csrf", "")):
-        abort(400, "Form expired. Reload the page and try again.")
-
-
-@auth_bp.after_app_request
-def private_response(response):
-    if request.endpoint != "static":
-        response.cache_control.no_store = True
-    return response
-
-
 def account_page(mode, errors=None, action=None):
     profile = None
     if mode == "profile":
         profile = get_controllers()["auth"].get_profile(get_current_session()).to_profile_dict()
     return render_template(
         "auth_profile.html", mode=mode, errors=errors or {}, profile=profile,
-        action=action, roles=Role, currencies=Currency,
+        action=action, roles=Role,
     )
 
 
@@ -110,12 +78,6 @@ def profile():
     return save_profile("profile")
 
 
-@auth_bp.post("/profile/currency")
-@login_required
-def currency():
-    return save_profile("currency")
-
-
 @auth_bp.post("/profile/password")
 @login_required
 def password():
@@ -132,8 +94,6 @@ def save_profile(action):
                 active, full_name=form.get("full_name", ""),
                 role=form.get("role") or None, phone=form.get("phone") or None,
             )
-        elif action == "currency":
-            auth.set_currency(active, form.get("currency", ""))
         else:
             auth.change_password(active, form.get("current_password", ""), form.get("new_password", ""))
     except ValidationError as exc:

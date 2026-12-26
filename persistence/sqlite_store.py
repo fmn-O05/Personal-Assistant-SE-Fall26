@@ -24,6 +24,7 @@ from models import (
     ReminderOption,
     Task,
     User,
+    ValidationError,
     normalize_email,
 )
 
@@ -36,7 +37,7 @@ def _user(row: sqlite3.Row) -> User:
     return User(
         row["user_id"], row["full_name"], row["email"],
         row["password_hash"], row["password_salt"],
-        role=row["role"], phone=row["phone"], currency=row["currency"],
+        role=row["role"], phone=row["phone"],
     )
 
 
@@ -182,17 +183,22 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
     def save_user(self, user: User) -> None:
         password_hash, password_salt = user.credentials_for_storage()
         # REPLACE would delete the user's records through ON DELETE CASCADE.
-        self._execute(
-            """INSERT INTO users
-               (user_id, full_name, email, phone, password_hash, password_salt, role, currency)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-               ON CONFLICT(user_id) DO UPDATE SET
-                   full_name=excluded.full_name, email=excluded.email, phone=excluded.phone,
-                   password_hash=excluded.password_hash, password_salt=excluded.password_salt,
-                   role=excluded.role, currency=excluded.currency""",
-            user.user_id, user.full_name, user.email, user.phone, password_hash, password_salt,
-            user.role.value if user.role else None, user.currency.value if user.currency else None,
-        )
+        try:
+            self._execute(
+                """INSERT INTO users
+                   (user_id, full_name, email, phone, password_hash, password_salt, role)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                       full_name=excluded.full_name, email=excluded.email, phone=excluded.phone,
+                       password_hash=excluded.password_hash, password_salt=excluded.password_salt,
+                       role=excluded.role""",
+                user.user_id, user.full_name, user.email, user.phone, password_hash, password_salt,
+                user.role.value if user.role else None,
+            )
+        except sqlite3.IntegrityError as exc:
+            if "users.email" in str(exc) or "UNIQUE constraint failed" in str(exc):
+                raise ValidationError({"email": "An account with this email already exists."}) from None
+            raise
 
     def save_appointment(self, appointment: Appointment) -> None:
         self._execute(
@@ -364,11 +370,3 @@ class SQLiteStore(UserRepository, ScheduleRepository, ProductivityRepository, Fi
 
     def delete_expense(self, expense_id: str) -> None:
         self._execute("DELETE FROM expenses WHERE expense_id = ?", expense_id)
-
-    def has_financial_records(self, owner_id: str) -> bool:
-        row = self._one(
-            """SELECT EXISTS(SELECT 1 FROM budgets WHERE owner_id = ?)
-                    OR EXISTS(SELECT 1 FROM expenses WHERE owner_id = ?) AS has_records""",
-            owner_id, owner_id,
-        )
-        return bool(row["has_records"])

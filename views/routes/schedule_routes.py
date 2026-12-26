@@ -17,10 +17,14 @@ def _parse_datetime(raw: str, field: str, label: str, errors: dict[str, str]) ->
         errors[field] = f"{label} is required."
         return None
     try:
-        return datetime.fromisoformat(raw.strip())
+        parsed = datetime.fromisoformat(raw.strip())
     except ValueError:
         errors[field] = f"Enter a valid {label.lower()}."
         return None
+    if parsed.tzinfo is not None:
+        errors[field] = f"Enter a valid local {label.lower()}."
+        return None
+    return parsed
 
 
 def _parse_optional_datetime(
@@ -29,10 +33,28 @@ def _parse_optional_datetime(
     if raw is None or not raw.strip():
         return None
     try:
-        return datetime.fromisoformat(raw.strip())
+        parsed = datetime.fromisoformat(raw.strip())
     except ValueError:
         errors[field] = f"Enter a valid {label.lower()}."
         return None
+    if parsed.tzinfo is not None:
+        errors[field] = f"Enter a valid local {label.lower()}."
+        return None
+    return parsed
+
+
+def _is_confirmed_conflict(form) -> bool:
+    """Confirm overlap only when the submitted times still match the warned times."""
+    if form.get("action") != "confirm":
+        return False
+    conf_start = form.get("confirmed_start_time", "")
+    conf_end = form.get("confirmed_end_time", "")
+    if not conf_start or not conf_end:
+        return False
+    return (
+        form.get("start_time", "") == conf_start
+        and form.get("end_time", "") == conf_end
+    )
 
 
 def _render_schedule(
@@ -137,7 +159,7 @@ def add_appointment():
             errors["title"] = "Title cannot be blank."
         return _render_schedule(appt_errors=errors, appt_form=form_data, status_code=422)
 
-    confirm_conflict = request.form.get("action") == "confirm"
+    confirm_conflict = _is_confirmed_conflict(request.form)
     try:
         get_controllers()["appointment"].add_appointment(
             get_current_session(),
@@ -177,7 +199,7 @@ def edit_appointment(item_id: str):
             appt_errors=errors, appt_form=form_data, appt_edit_id=item_id, status_code=422
         )
 
-    confirm_conflict = request.form.get("action") == "confirm"
+    confirm_conflict = _is_confirmed_conflict(request.form)
     try:
         get_controllers()["appointment"].edit_appointment(
             get_current_session(),

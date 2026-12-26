@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import secrets
 from datetime import date
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from models import AuthorizationError, BudgetAlertType, NotFoundError, ValidationError
 from views.web_app import get_clock, get_controllers, get_current_session, login_required
@@ -17,13 +16,6 @@ def load_finance():
     g.finance = get_controllers()["finance"]
     g.user_session = get_current_session()
     g.today = get_clock().today()
-
-    if request.method == "POST":
-        token = request.form.get("csrf_token", "")
-        if not token or not token.isascii() or not secrets.compare_digest(token, session.get("finance_csrf", "")):
-            abort(400, "Reload the page and try again.")
-    elif "finance_csrf" not in session:
-        session["finance_csrf"] = secrets.token_urlsafe(32)
 
 
 @finance_bp.errorhandler(AuthorizationError)
@@ -83,7 +75,7 @@ def saved(message, alerts=()):
         else:
             status = "is over budget"
         flash(
-            f"{alert.budget_label} {status}. Spent {alert.total_spent:.2f} of {alert.budget_amount:.2f}.",
+            f"{alert.budget_label} {status}. Spent {alert.total_spent:,.2f} of {alert.budget_amount:,.2f} EGP.",
             alert.alert_type.value,
         )
     return redirect(url_for("finance.index"), code=303)

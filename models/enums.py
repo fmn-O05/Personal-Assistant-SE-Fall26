@@ -8,11 +8,6 @@ class Role(str, Enum):
     STAFF = "Staff"
 
 
-class Currency(str, Enum):
-    EGP = "EGP"
-    USD = "USD"
-
-
 class TaskStatus(str, Enum):
     TO_DO = "To do"
     IN_PROGRESS = "In progress"

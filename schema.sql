@@ -7,8 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
     phone TEXT,
     password_hash TEXT NOT NULL,
     password_salt TEXT NOT NULL,
-    role TEXT CHECK (role IN ('Student', 'Staff') OR role IS NULL),
-    currency TEXT CHECK (currency IN ('EGP', 'USD') OR currency IS NULL)
+    role TEXT CHECK (role IN ('Student', 'Staff') OR role IS NULL)
 );
 
 CREATE TABLE IF NOT EXISTS appointments (

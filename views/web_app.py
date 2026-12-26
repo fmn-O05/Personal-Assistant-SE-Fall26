@@ -4,13 +4,16 @@ import importlib
 import os
 from functools import wraps
 from pathlib import Path
+from secrets import compare_digest, token_urlsafe
 from typing import Any, Optional
 
 from flask import (
     Flask,
+    abort,
     current_app,
     flash,
     redirect,
+    request,
     session as flask_session,
     url_for,
 )
@@ -27,6 +30,12 @@ _BLUEPRINT_TARGETS = (
     ("views.routes.tasks_goals_routes", "tasks_goals_bp"),
     ("views.routes.finance_routes", "finance_bp"),
 )
+
+
+def csrf_token() -> str:
+    if "_csrf" not in flask_session:
+        flask_session["_csrf"] = token_urlsafe(32)
+    return flask_session["_csrf"]
 
 
 def get_controllers() -> dict[str, Any]:
@@ -106,11 +115,27 @@ def create_app(
         static_folder=str(views_dir / "static"),
     )
     app.secret_key = secret_key or os.urandom(24)
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.extensions["assistant"] = {
         "controllers": dict(controllers),
         "clock": clock,
         "session_store": {},
     }
+
+    @app.before_request
+    def check_csrf_token():
+        if request.method != "POST":
+            return
+        token = request.form.get("_csrf", "")
+        if not token or not token.isascii() or not compare_digest(token, flask_session.get("_csrf", "")):
+            abort(400, "Form expired. Reload the page and try again.")
+
+    @app.after_request
+    def private_response(response):
+        if request.endpoint != "static":
+            response.cache_control.no_store = True
+        return response
 
     @app.context_processor
     def inject_layout_context():
@@ -125,6 +150,7 @@ def create_app(
         return {
             "current_user": current_user,
             "endpoints": current_app.view_functions,
+            "csrf_token": csrf_token,
         }
 
     @app.errorhandler(NotFoundError)

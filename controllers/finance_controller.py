@@ -7,25 +7,21 @@ from decimal import Decimal
 from typing import Optional
 
 from controllers.base_controller import BaseController
-from interfaces import Clock, FinanceRepository, UserRepository
+from interfaces import Clock, FinanceRepository
 from models import Budget, BudgetAlert, Expense, NotFoundError, Session, ValidationError
 
 
 class FinanceController(BaseController):
-    def __init__(self, finance_repo: FinanceRepository, user_repo: UserRepository, clock: Clock) -> None:
+    """Handles FR20-FR24: EGP budget/expense CRUD and threshold/over-budget alerts."""
+
+    def __init__(self, finance_repo: FinanceRepository, clock: Clock) -> None:
         self._finance_repo = finance_repo
-        self._user_repo = user_repo
         self._clock = clock
 
     def _transaction(self):
         if hasattr(self._finance_repo, "transaction"):
             return self._finance_repo.transaction()
         return nullcontext()
-
-    def _check_currency(self, owner_id: str) -> None:
-        user = self._user_repo.get_by_id(owner_id)
-        if user is None or user.currency is None:
-            raise ValidationError({"currency": "Please select a currency in your profile first."})
 
     def _get_budget(self, session: Session, budget_id: str) -> Budget:
         budget = self._finance_repo.get_budget(budget_id)
@@ -72,7 +68,6 @@ class FinanceController(BaseController):
     ) -> tuple[Budget, list[BudgetAlert]]:
         session = self.require_active_session(session)
         with self._transaction():
-            self._check_currency(session.user_id)
             budget = Budget(uuid.uuid4().hex, session.user_id, amount, start_date,
                             end_date, threshold_percent, category)
             return self._save_budget(budget)
@@ -84,7 +79,6 @@ class FinanceController(BaseController):
         session = self.require_active_session(session)
         with self._transaction():
             budget = self._get_budget(session, budget_id)
-            self._check_currency(session.user_id)
             budget.edit_details(amount, start_date, end_date, threshold_percent, category)
             return self._save_budget(budget)
 
@@ -113,7 +107,6 @@ class FinanceController(BaseController):
     ) -> tuple[Expense, list[BudgetAlert]]:
         session = self.require_active_session(session)
         with self._transaction():
-            self._check_currency(session.user_id)
             expense = Expense(uuid.uuid4().hex, session.user_id, amount, expense_date,
                               category, description, today=self._clock.today())
             self._finance_repo.save_expense(expense)
@@ -126,7 +119,6 @@ class FinanceController(BaseController):
         session = self.require_active_session(session)
         with self._transaction():
             expense = self._get_expense(session, expense_id)
-            self._check_currency(session.user_id)
             expense.edit_details(amount, expense_date, category, description, today=self._clock.today())
             self._finance_repo.save_expense(expense)
             return expense, self._update_alerts(session.user_id)

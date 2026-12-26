@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% set currency_code = current_user.currency.value if current_user and current_user.currency else "" %}
+{% from "base.html" import token %}
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
@@ -95,10 +95,10 @@
         <ul>
           {% for entry in overview["current_budgets"] %}
             <li>
-              <strong>{{ entry["budget"].category or "General" }}</strong>:
-              Spent {{ entry["total_spent"] }}{% if currency_code %} {{ currency_code }}{% endif %} /
-              Limit {{ entry["budget"].amount }}{% if currency_code %} {{ currency_code }}{% endif %}
-              (Remaining: {{ entry["remaining"] }}{% if currency_code %} {{ currency_code }}{% endif %})
+              <strong><bdi>{{ entry["budget"].category or "General" }}</bdi></strong>:
+              Spent {{ "{:,.2f}".format(entry["total_spent"]) }} EGP /
+              Limit {{ "{:,.2f}".format(entry["budget"].amount) }} EGP
+              (Remaining: {{ "{:,.2f}".format(entry["remaining"]) }} EGP)
             </li>
           {% endfor %}
         </ul>
@@ -112,17 +112,18 @@
     <article class="panel" id="activity-summary">
       <h2>Activity Summary</h2>
       <form method="post" action="{{ url_for('dashboard.filter_activity') }}" novalidate>
+        {{ token() }}
         <div class="inline">
           <div class="field">
             <label for="activity_start_date">From</label>
-            <input id="activity_start_date" name="activity_start_date" type="date" value="{{ summary.activity_start_date.isoformat() }}">
+            <input id="activity_start_date" name="activity_start_date" type="date" value="{{ activity_form['start_date'] if activity_form is not none else summary.activity_start_date.isoformat() }}">
             {% if activity_errors.get("start_date") %}
               <span class="field-error" role="alert">{{ activity_errors["start_date"] }}</span>
             {% endif %}
           </div>
           <div class="field">
             <label for="activity_end_date">To</label>
-            <input id="activity_end_date" name="activity_end_date" type="date" value="{{ summary.activity_end_date.isoformat() }}">
+            <input id="activity_end_date" name="activity_end_date" type="date" value="{{ activity_form['end_date'] if activity_form is not none else summary.activity_end_date.isoformat() }}">
             {% if activity_errors.get("end_date") %}
               <span class="field-error" role="alert">{{ activity_errors["end_date"] }}</span>
             {% endif %}
@@ -163,39 +164,40 @@
     <article class="panel" id="financial-summary">
       <h2>Financial Summary</h2>
       <form method="post" action="{{ url_for('dashboard.filter_financial') }}" novalidate>
+        {{ token() }}
         <div class="field">
           <label for="financial_all_dates">
-            <input id="financial_all_dates" name="financial_all_dates" type="checkbox" value="1" {% if summary.financial_all_dates %}checked{% endif %}>
+            <input id="financial_all_dates" name="financial_all_dates" type="checkbox" value="1" {% if (financial_form['all_dates'] if financial_form is not none else summary.financial_all_dates) %}checked{% endif %}>
             All dates
           </label>
         </div>
         <div class="inline">
           <div class="field">
             <label for="financial_start_date">From</label>
-            <input id="financial_start_date" name="financial_start_date" type="date" value="{{ summary.financial_start_date.isoformat() if summary.financial_start_date else '' }}">
+            <input id="financial_start_date" name="financial_start_date" type="date" value="{{ financial_form['start_date'] if financial_form is not none else (summary.financial_start_date.isoformat() if summary.financial_start_date else '') }}">
             {% if financial_errors.get("start_date") %}
               <span class="field-error" role="alert">{{ financial_errors["start_date"] }}</span>
             {% endif %}
           </div>
           <div class="field">
             <label for="financial_end_date">To</label>
-            <input id="financial_end_date" name="financial_end_date" type="date" value="{{ summary.financial_end_date.isoformat() if summary.financial_end_date else '' }}">
+            <input id="financial_end_date" name="financial_end_date" type="date" value="{{ financial_form['end_date'] if financial_form is not none else (summary.financial_end_date.isoformat() if summary.financial_end_date else '') }}">
             {% if financial_errors.get("end_date") %}
               <span class="field-error" role="alert">{{ financial_errors["end_date"] }}</span>
             {% endif %}
           </div>
           <div class="field">
             <label for="financial_category">Category</label>
-            <input id="financial_category" name="financial_category" type="text" value="{{ summary.financial_category }}" placeholder="All categories">
+            <input id="financial_category" name="financial_category" type="text" value="{{ financial_form['category'] if financial_form is not none else summary.financial_category }}" placeholder="All categories">
           </div>
           <button type="submit" name="action" value="filter">Filter</button>
           <button type="submit" name="action" value="clear" class="quiet">Clear filters</button>
         </div>
       </form>
-      <p><strong>Total:</strong> {{ financial_summary["total"] }}{% if currency_code %} {{ currency_code }}{% endif %}</p>
+      <p><strong>Total:</strong> {{ "{:,.2f}".format(financial_summary["total"]) }} EGP</p>
       <ul>
         {% for exp in financial_summary["expenses"] %}
-          <li>{{ exp.date.isoformat() }} — {{ exp.category }}: {{ exp.amount }}{% if currency_code %} {{ currency_code }}{% endif %}{% if exp.description %} ({{ exp.description }}){% endif %}</li>
+          <li>{{ exp.date.isoformat() }} — <bdi>{{ exp.category }}</bdi>: {{ "{:,.2f}".format(exp.amount) }} EGP{% if exp.description %} (<bdi>{{ exp.description }}</bdi>){% endif %}</li>
         {% else %}
           <li>No matching expenses.</li>
         {% endfor %}
@@ -205,6 +207,7 @@
     <article class="panel" id="goal-summary">
       <h2>Goal Summary</h2>
       <form method="post" action="{{ url_for('dashboard.filter_goals') }}" novalidate>
+        {{ token() }}
         <div class="inline">
           <div class="field">
             <label for="goal_filter">Status</label>

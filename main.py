@@ -32,11 +32,11 @@ def build_app(
     active_clock = clock if clock is not None else SystemClock()
     hasher = Pbkdf2PasswordHasher()
     controllers = {
-        "auth": AuthController(store, store, hasher, active_clock),
+        "auth": AuthController(store, hasher, active_clock),
         "appointment": AppointmentController(store),
         "event": EventController(store, active_clock),
         "task_goal": TaskGoalController(store),
-        "finance": FinanceController(store, store, active_clock),
+        "finance": FinanceController(store, active_clock),
         "dashboard": DashboardController(store, store, store, active_clock),
     }
     app = create_app(controllers=controllers, clock=active_clock, secret_key=secret_key)

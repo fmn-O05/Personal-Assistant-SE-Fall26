@@ -1,7 +1,6 @@
 from models.dashboard import DashboardSummary, current_month_bounds
 from models.enums import (
     BudgetAlertType,
-    Currency,
     GoalFilter,
     ReminderOption,
     Role,
@@ -38,7 +37,6 @@ __all__ = [
     "BudgetAlert",
     "BudgetAlertType",
     "ConflictError",
-    "Currency",
     "DashboardSummary",
     "Event",
     "Expense",

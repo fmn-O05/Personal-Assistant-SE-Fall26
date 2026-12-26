@@ -35,15 +35,10 @@
         {{ form_field('full_name','Full name',value=values.full_name,errors=errors,required=true,autocomplete='name') }}
         {{ form_field('role','Role',value=values.role,errors=errors,options=roles) }}
         {{ form_field('phone','Phone',values.phone,'tel',errors,autocomplete='tel') }}
+        <p><small>All budgets and expenses are tracked in EGP.</small></p>
         <button>Save details</button>
       </form>
       <div class="stack">
-        <form class="panel" action="{{ url_for('auth.currency') }}" method="post" novalidate>
-          {{ token() }}
-          <h2>Money preferences</h2>
-          {{ form_field('currency','Currency',value=request.form.get('currency') if action == 'currency' else profile.currency,errors=errors,options=currencies,required=true,hint='Currency is locked while you have budgets or expenses.') }}
-          <button>Save currency</button>
-        </form>
         <form class="panel" action="{{ url_for('auth.password') }}" method="post" novalidate>
           {{ token() }}
           <h2>Security</h2>

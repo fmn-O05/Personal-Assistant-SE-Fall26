@@ -142,10 +142,6 @@ class FinanceRepository(ABC):
     def delete_expense(self, expense_id: str) -> None:
         raise NotImplementedError
 
-    @abstractmethod
-    def has_financial_records(self, owner_id: str) -> bool:
-        raise NotImplementedError
-
 
 class PasswordHasher(ABC):
     @abstractmethod

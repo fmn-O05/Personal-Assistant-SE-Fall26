@@ -4,8 +4,8 @@ import uuid
 from typing import Optional
 
 from controllers.base_controller import BaseController
-from interfaces import Clock, FinanceRepository, PasswordHasher, UserRepository
-from models.enums import Currency, Role
+from interfaces import Clock, PasswordHasher, UserRepository
+from models.enums import Role
 from models.exceptions import (
     AuthenticationError,
     NotFoundError,
@@ -20,17 +20,15 @@ from models.person import (
 
 
 class AuthController(BaseController):
-    """Handles FR01-FR04: registration, sign-in/out, profile, currency, and password changes."""
+    """Handles FR01-FR06: registration, sign-in/out, profile, and password changes."""
 
     def __init__(
         self,
         user_repo: UserRepository,
-        finance_repo: FinanceRepository,
         hasher: PasswordHasher,
         clock: Clock,
     ) -> None:
         self._user_repo = user_repo
-        self._finance_repo = finance_repo
         self._hasher = hasher
         self._clock = clock
 
@@ -127,16 +125,6 @@ class AuthController(BaseController):
         self._user_repo.save_user(user)
         return user
 
-    def set_currency(self, session: Optional[Session], currency: Currency | str) -> User:
-        user = self.get_profile(session)
-        if self._finance_repo.has_financial_records(user.user_id):
-            raise ValidationError(
-                {"currency": "Currency cannot be changed once budgets or expenses exist."}
-            )
-        user.apply_currency(currency)
-        self._user_repo.save_user(user)
-        return user
-
     def change_password(
         self,
         session: Optional[Session],
@@ -168,5 +156,5 @@ class AuthController(BaseController):
             raise ValidationError(errors)
 
         password_hash, password_salt = self._hasher.hash_password(new_password)
-        user.update_password_credentials(password_hash, password_salt)
+        user.update_password(password_hash, password_salt)
         self._user_repo.save_user(user)

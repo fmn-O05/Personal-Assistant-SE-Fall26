@@ -12,7 +12,7 @@ from models.schedule import Appointment
 
 
 class AppointmentController(BaseController):
-    """Handles FR05-FR06: Appointment CRUD and overlap detection."""
+    """Handles FR07-FR09: Appointment CRUD and overlap detection."""
 
     def __init__(self, schedule_repo: ScheduleRepository) -> None:
         self._schedule_repo = schedule_repo

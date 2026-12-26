@@ -408,6 +408,3 @@ class Expense:
 
     def get_normalized_category(self) -> str:
         return normalize_category(self._category)
-
-    def matches_budget(self, budget: Budget) -> bool:
-        return budget.matches_expense(self)

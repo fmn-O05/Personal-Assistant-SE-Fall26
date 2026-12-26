@@ -31,7 +31,7 @@ main.wrap { padding: clamp(1.4rem, 5vw, 4rem) 0; }
 h1 { font-size: clamp(2rem, 5vw, 2.8rem); margin-bottom: 1.4rem; letter-spacing: -.045em; }
 h2 { font-size: 1.25rem; letter-spacing: -.025em; }
 .eyebrow { color: var(--teal); text-transform: uppercase; font-size: .75rem; font-weight: 750; letter-spacing: .14em; margin: 0; }
-.count, .pill { font-size: .85rem; font-weight: 700; padding: .3rem .75rem; border-radius: 2rem; vertical-align: middle; letter-spacing: normal; }
+.count, .pill { font-size: .85rem; font-weight: 700; padding: .3rem .75rem; border-radius: 2rem; vertical-align: middle; letter-spacing: normal; white-space: nowrap; }
 .columns, .stack { display: grid; gap: 1.3rem; align-items: start; grid-template-columns: minmax(0,1fr); }
 .columns { grid-template-columns: minmax(0,2fr) minmax(0,3fr); }
 .panel {
@@ -67,6 +67,7 @@ button:hover { filter: brightness(.91); }
 .danger, .error, .over_budget { background: #ffe8ea; }
 .danger { margin-top: .8rem; }
 .inline { align-items: end; }
+.inline .danger { margin-top: 0; }
 .inline .field { flex: 1 1 9rem; margin: 0; }
 progress { accent-color: var(--teal); margin-bottom: .75rem; }
 details { margin-top: 1.3rem; border-top: 1px solid var(--line); padding-top: .85rem; }
@@ -100,7 +101,7 @@ a.quiet { display: inline-block; padding: .45rem .7rem; border-radius: .5rem; }
   .inline .field { flex-basis: 100%; }
   input[type="datetime-local"] { appearance: none; min-height: 3rem; }
 }
-.finance { max-width: 1060px; margin: 24px auto; padding: 0 16px; overflow-wrap: anywhere; }
+.finance { max-width: 1060px; margin: 24px auto; padding: 0 16px; }
 .finance h1, .finance h3, .finance p { margin: 0 0 8px; }
 .finance .row, .finance .actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .finance .row { justify-content: space-between; }
@@ -112,8 +113,9 @@ a.quiet { display: inline-block; padding: .45rem .7rem; border-radius: .5rem; }
 .finance a { color: #00685a; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .finance .delete, .finance .field-error, .finance .over { color: #a22b38; accent-color: #a22b38; }
 .finance .button, .finance button { background: #076c60; color: white; padding: 10px 16px; border: 0; border-radius: 7px; font: inherit; cursor: pointer; text-decoration: none; }
-.finance .records { overflow-x: auto; }
-.finance table { width: 100%; border-collapse: collapse; text-align: left; }
+.finance .records { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.finance table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+.finance th { white-space: nowrap; }
 .finance td, .finance th { padding: 12px; border-bottom: 1px solid #e6ebed; }
 .finance td:first-child, .finance td:nth-child(4), .finance td .actions { white-space: nowrap; flex-wrap: nowrap; }
 .finance form { max-width: 500px; margin: 18px auto; }

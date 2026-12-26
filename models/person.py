@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Optional
 
-from models.enums import Currency, Role
+from models.enums import Role
 from models.exceptions import ValidationError
 
 if TYPE_CHECKING:
@@ -146,7 +146,6 @@ class User(Person):
         password_salt: str,
         role: Optional[Role | str] = None,
         phone: Optional[str] = None,
-        currency: Optional[Currency | str] = None,
     ) -> None:
         errors: dict[str, str] = {}
 
@@ -183,7 +182,6 @@ class User(Person):
             errors.update(exc.field_errors)
 
         parsed_role = _parse_optional_enum(role, Role, "role", "Role", errors)
-        parsed_currency = _parse_optional_enum(currency, Currency, "currency", "Currency", errors)
 
         if errors:
             raise ValidationError(errors)
@@ -193,7 +191,6 @@ class User(Person):
         self._password_hash: str = cleaned_hash
         self._password_salt: str = cleaned_salt
         self._role: Optional[Role] = parsed_role
-        self._currency: Optional[Currency] = parsed_currency
 
     @property
     def user_id(self) -> str:
@@ -203,10 +200,6 @@ class User(Person):
     def role(self) -> Optional[Role]:
         return self._role
 
-    @property
-    def currency(self) -> Optional[Currency]:
-        return self._currency
-
     def update_profile(
         self,
         full_name: str,
@@ -214,32 +207,18 @@ class User(Person):
         phone: Optional[str] = None,
     ) -> None:
         errors: dict[str, str] = {}
-        cleaned_name = self._full_name
+        parsed_role = _parse_optional_enum(role, Role, "role", "Role", errors)
         try:
-            cleaned_name = validate_non_blank(full_name, "full_name", "Full name")
+            super().update_contact(full_name, phone)
         except ValidationError as exc:
             errors.update(exc.field_errors)
 
-        cleaned_phone = _clean_optional_phone(phone, errors)
-        parsed_role = _parse_optional_enum(role, Role, "role", "Role", errors)
-
         if errors:
             raise ValidationError(errors)
 
-        self._full_name = cleaned_name
-        self._phone = cleaned_phone
         self._role = parsed_role
 
-    def apply_currency(self, currency: Currency | str) -> None:
-        errors: dict[str, str] = {}
-        parsed = _parse_optional_enum(currency, Currency, "currency", "Currency", errors)
-        if parsed is None:
-            errors.setdefault("currency", "Currency must be EGP or USD.")
-        if errors:
-            raise ValidationError(errors)
-        self._currency = parsed
-
-    def update_password_credentials(self, password_hash: str, password_salt: str) -> None:
+    def update_password(self, password_hash: str, password_salt: str) -> None:
         errors: dict[str, str] = {}
         cleaned_hash = ""
         cleaned_salt = ""
@@ -271,15 +250,13 @@ class User(Person):
             "email": self._email,
             "phone": self._phone,
             "role": self._role.value if self._role is not None else None,
-            "currency": self._currency.value if self._currency is not None else None,
         }
 
     def __repr__(self) -> str:
         role_val = self._role.value if self._role is not None else None
-        curr_val = self._currency.value if self._currency is not None else None
         return (
             f"User(user_id={self._user_id!r}, full_name={self._full_name!r}, "
-            f"email={self._email!r}, role={role_val!r}, currency={curr_val!r})"
+            f"email={self._email!r}, role={role_val!r})"
         )
 
 

@@ -10,6 +10,8 @@ from models import Goal, NotFoundError, Session, Task, TaskPriority, TaskStatus
 
 
 class TaskGoalController(BaseController):
+    """Handles FR10-FR15: Task and Goal CRUD, status transitions, and progress updates."""
+
     def __init__(self, productivity_repo: ProductivityRepository) -> None:
         self._repo = productivity_repo
 

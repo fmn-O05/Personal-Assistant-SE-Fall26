@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "base.html" import form_field %}
+{% from "base.html" import form_field, token %}
 {% block title %}Finance{% endblock %}
 
 {% macro actions(kind, id) %}
@@ -10,7 +10,6 @@
 {% endmacro %}
 
 {% block content %}
-{% set currency = current_user.currency.value if current_user and current_user.currency else '' %}
 <section class="finance">
 {% if form %}
   <a href="{{ url_for('finance.index') }}">← Back to finance</a>
@@ -27,14 +26,13 @@
     {% set target = url_for(endpoint, expense_id=record_id) %}
   {% endif %}
   <form method="post" action="{{ target }}" novalidate>
-    <h2>{{ action|capitalize }} {{ kind }}</h2>
-    <input type="hidden" name="csrf_token" value="{{ session.finance_csrf }}">
-    {% if errors.currency %}<p class="field-error">{{ errors.currency }}</p>{% endif %}
+    <h1>{{ action|capitalize }} {{ kind }}</h1>
+    {{ token() }}
     {% if deleting %}
-      <p>Remove {{ values.get('category') or 'General' }} · {{ values.get('amount') }} {{ currency }}?</p>
-      {% if is_budget %}<p>Your expenses will be kept.</p>{% else %}<p>{{ values.get('date') }} · {{ values.get('description') }}</p>{% endif %}
+      <p>Remove <bdi>{{ values.get('category') or 'General' }}</bdi> · {{ values.get('amount') }} EGP?</p>
+      {% if is_budget %}<p>Your expenses will be kept.</p>{% else %}<p>{{ values.get('date') }} · <bdi>{{ values.get('description') }}</bdi></p>{% endif %}
     {% else %}
-      {{ form_field('amount', 'Amount (' ~ currency ~ ')', values.get('amount', ''), errors=errors, required=true) }}
+      {{ form_field('amount', 'Amount (EGP)', values.get('amount', ''), errors=errors, required=true) }}
       {% if is_budget %}
         {{ form_field('category', 'Category (leave blank for all)', values.get('category', ''), errors=errors) }}
         {{ form_field('start_date', 'Start date', values.get('start_date', ''), 'date', errors, true) }}
@@ -54,14 +52,10 @@
 {% else %}
   <div class="row">
     <h1>Finance</h1>
-    {% if currency %}
-      <div class="actions">
-        <a href="{{ url_for('finance.index', form='budget') }}">New budget</a>
-        <a class="button" href="{{ url_for('finance.index', form='expense') }}">+ Add expense</a>
-      </div>
-    {% else %}
-      <p>Select a currency in your <a href="{{ url_for('auth.profile') }}">profile</a> first.</p>
-    {% endif %}
+    <div class="actions">
+      <a href="{{ url_for('finance.index', form='budget') }}">New budget</a>
+      <a class="button" href="{{ url_for('finance.index', form='expense') }}">+ Add expense</a>
+    </div>
   </div>
   <h2>Budgets</h2>
   <div class="cards">
@@ -69,11 +63,11 @@
       {% set b = row.budget %}
       {% set state = 'over' if b.over_budget_alert_triggered else ('limit' if b.threshold_alert_triggered else '') %}
       <article>
-        <div class="row"><h3>{{ b.category or 'General' }}</h3>{{ actions('budget', b.budget_id) }}</div>
+        <div class="row"><h3><bdi>{{ b.category or 'General' }}</bdi></h3>{{ actions('budget', b.budget_id) }}</div>
         <p><small>{{ b.start_date }} – {{ b.end_date }}</small></p>
-        <strong>{{ '{:,.2f}'.format(row.total_spent) }} of {{ '{:,.2f}'.format(b.amount) }} {{ currency }}</strong>
+        <strong>{{ '{:,.2f}'.format(row.total_spent) }} of {{ '{:,.2f}'.format(b.amount) }} EGP</strong>
         <progress class="{{ state }}" value="{{ [row.total_spent, b.amount]|min }}" max="{{ b.amount }}" aria-label="{{ b.category or 'General' }} spending"></progress>
-        <p class="{{ state }}">{{ '{:,.2f}'.format(row.remaining|abs) }} {{ currency }} {{ 'over' if row.remaining < 0 else 'left' }}</p>
+        <p class="{{ state }}">{{ '{:,.2f}'.format(row.remaining|abs) }} EGP {{ 'over' if row.remaining < 0 else 'left' }}</p>
         <small>Alert at {{ b.threshold_percent }}% {% if state %} · {{ 'Over budget' if state == 'over' else 'Threshold reached' }}{% endif %}</small>
       </article>
     {% else %}
@@ -88,8 +82,8 @@
         <tbody>
         {% for e in expenses %}
           <tr>
-            <td>{{ e.date }}</td><td>{{ e.category }}</td><td>{{ e.description or '—' }}</td>
-            <td>{{ '{:,.2f}'.format(e.amount) }} {{ currency }}</td><td>{{ actions('expense', e.expense_id) }}</td>
+            <td>{{ e.date }}</td><td><bdi>{{ e.category }}</bdi></td><td><bdi>{{ e.description or '—' }}</bdi></td>
+            <td>{{ '{:,.2f}'.format(e.amount) }} EGP</td><td>{{ actions('expense', e.expense_id) }}</td>
           </tr>
         {% endfor %}
         </tbody>

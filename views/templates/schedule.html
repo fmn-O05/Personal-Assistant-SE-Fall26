@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "base.html" import token %}
 {% block title %}Schedule{% endblock %}
 
 {% block content %}
@@ -30,6 +31,11 @@
       action="{{ url_for('schedule.edit_appointment', item_id=appt_edit_id) if appt_edit_id else url_for('schedule.add_appointment') }}"
       novalidate
     >
+      {{ token() }}
+      {% if appt_conflicts %}
+      <input type="hidden" name="confirmed_start_time" value="{{ appt_form.get('start_time', '') }}">
+      <input type="hidden" name="confirmed_end_time" value="{{ appt_form.get('end_time', '') }}">
+      {% endif %}
       <div class="field">
         <label for="appt-title">Title *</label>
         <input id="appt-title" name="title" type="text" value="{{ appt_form.get('title', '') }}" required>
@@ -56,7 +62,8 @@
 
       <div class="inline">
         {% if appt_conflicts %}
-        <button type="submit" name="action" value="confirm">Confirm &amp; Save Anyway</button>
+        <button type="submit" name="action" value="save">Check &amp; Save</button>
+        <button type="submit" name="action" value="confirm" class="quiet">Confirm &amp; Save Anyway</button>
         <button type="submit" name="action" value="cancel" class="quiet">Cancel</button>
         {% else %}
         <button type="submit" name="action" value="save">
@@ -79,7 +86,8 @@
         </div>
         <div class="inline">
           <a href="{{ url_for('schedule.index', edit_appointment=appt.item_id) }}" class="quiet">Edit</a>
-          <form method="post" action="{{ url_for('schedule.delete_appointment', item_id=appt.item_id) }}">
+          <form method="post" action="{{ url_for('schedule.delete_appointment', item_id=appt.item_id) }}" onsubmit="return confirm('Delete this appointment permanently?')">
+            {{ token() }}
             <button type="submit" class="danger">Delete</button>
           </form>
         </div>
@@ -98,6 +106,7 @@
       action="{{ url_for('schedule.edit_event', item_id=event_edit_id) if event_edit_id else url_for('schedule.add_event') }}"
       novalidate
     >
+      {{ token() }}
       <div class="field">
         <label for="event-title">Title *</label>
         <input id="event-title" name="title" type="text" value="{{ event_form.get('title', '') }}" required>
@@ -168,7 +177,8 @@
         </p>
         <div class="inline">
           <a href="{{ url_for('schedule.index', edit_event=ev.item_id) }}" class="quiet">Edit</a>
-          <form method="post" action="{{ url_for('schedule.delete_event', item_id=ev.item_id) }}">
+          <form method="post" action="{{ url_for('schedule.delete_event', item_id=ev.item_id) }}" onsubmit="return confirm('Delete this event and its reminder permanently?')">
+            {{ token() }}
             <button type="submit" class="danger">Delete</button>
           </form>
         </div>

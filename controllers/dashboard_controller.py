@@ -12,7 +12,7 @@ from models.person import Session
 
 
 class DashboardController(BaseController):
-    """Handles FR15-FR16: 7-day Dashboard overview and 3 independent summary views."""
+    """Handles FR25-FR26: 7-day Dashboard overview and 3 independent summary views."""
 
     def __init__(
         self,
